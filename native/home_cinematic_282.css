@@ -220,3 +220,10 @@
 @media(prefers-reduced-motion:reduce){
   .hub-story-hero .hub-hero-cta,.hub-home .hub-shortcut,.hub-home .hub-tool{transition:none!important}
 }
+
+.hub-story-resume-game{display:flex;align-items:center;justify-content:space-between;gap:14px;
+  margin:0 0 16px;padding:13px 17px;border:1px solid #75b6c16d;border-radius:11px;
+  background:linear-gradient(110deg,#142b3b,#111c2e);font-size:12px;color:#d4e9ed}
+.hub-story-resume-game .hub-resume{min-height:43px;white-space:normal}
+@media(max-width:530px){.hub-story-resume-game{flex-direction:column;align-items:stretch}
+  .hub-story-resume-game .hub-resume{width:100%}}
