@@ -160,6 +160,16 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.56.1 axe-core@4.10.3
           node native/novice_qa_agent.cjs /tmp/prime-ota /tmp/prime-ota/novice-report
           node native/novice_qa_rage.cjs /tmp/prime-ota /tmp/prime-ota/novice-rage-report
+      - name: Refuser le remplacement d'une archive deja publiee
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view prime-content-v2.8.3 --json assets --jq '.assets[].name' | grep -Fxq 'prime-content-v2.8.3.zip'; then
+            echo "Archive deja publiee : utiliser une nouvelle version."
+            exit 1
+          fi
       - name: Publication du contenu uniquement sur GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
