@@ -7,8 +7,8 @@ on:
       - 'native/prime_v284_runtime.html'
       - 'native/story_campaign_283.cjs'
       - 'native/story_ui_283.cjs'
-      - 'native/story_campaign_283.test.cjs'
-      - 'native/story_full_audit_283.cjs'
+      - 'native/story_campaign_284.test.cjs'
+      - 'native/story_full_audit_284.cjs'
       - 'native/home_cinematic_282.css'
       - 'native/story_cinema_283.cjs'
       - 'native/story_cinema_283.css'
@@ -141,13 +141,13 @@ jobs:
           set -euo pipefail
           # Other CI steps install linkedom with npm --no-save and may prune Playwright.
           npm install --no-save --no-package-lock playwright@1.56.1 axe-core@4.10.3
-          node native/story_campaign_283.test.cjs /tmp/prime-ota | tee /tmp/prime-ota/story282-validation.json
+          node native/story_campaign_284.test.cjs /tmp/prime-ota | tee /tmp/prime-ota/story282-validation.json
           grep -Fq '"status": "PASS"' /tmp/prime-ota/story282-validation.json
       - name: Auditer integralement les 15 chapitres et les 150 cartes en jeu
         shell: bash
         run: |
           set -euo pipefail
-          node native/story_full_audit_283.cjs /tmp/prime-ota /tmp/prime-ota/story-full-audit | tee /tmp/prime-ota/story-full-result.json
+          node native/story_full_audit_284.cjs /tmp/prime-ota /tmp/prime-ota/story-full-audit | tee /tmp/prime-ota/story-full-result.json
           grep -Fq '"status": "PASS"' /tmp/prime-ota/story-full-result.json
       - name: Bloquer la publication si NOVICE ou NOVICE RAGE decouvrent une regression
         shell: bash
@@ -175,7 +175,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           s=Path('/tmp/prime-ota/index.html').read_text()
-          for marker in ["id=\"storyLaunch\"", "storyLaunch.onclick=()=>storyController().resume()", "return index<0?home():enterChapter(index)", "return scene(index,'intro',()=>chapter(index))", "i===chapters.length-1?home():enterChapter(i+1)"]:
+          for marker in ["id=\"storyLaunch\"", "storyLaunch.onclick=(e)=>{e.stopPropagation();storyController().resume();}", "return index<0?home():enterChapter(index)", "return scene(index,'intro',()=>chapter(index))", "i===chapters.length-1?home():enterChapter(i+1)"]:
               assert marker in s, marker
           print("Integrated narrative entry points PASS")
           PY
