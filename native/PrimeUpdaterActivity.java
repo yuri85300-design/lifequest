@@ -229,6 +229,9 @@ public class PrimeUpdaterActivity extends Activity {
 
   private byte[] readLimited(String url,int maxBytes) throws Exception {
     HttpURLConnection conn=(HttpURLConnection)new URL(url).openConnection();
+    conn.setUseCaches(false);
+    conn.setRequestProperty("Cache-Control","no-cache, no-store, max-age=0");
+    conn.setRequestProperty("Pragma","no-cache");
     conn.setConnectTimeout(16000);
     conn.setReadTimeout(25000);
     conn.setRequestProperty("User-Agent","7Gigs-PRIME-Updater/1.0");
