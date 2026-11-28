@@ -82,6 +82,8 @@ async function main(){
     await page.locator('#cinemaSkip').click();
     const after=await page.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('septgigs.storyCindersV1')||'{}').duels||[]));
     assert(before===after,'Cinematic debrief created a fake game win');
+    await page.locator('[data-nav="story"]').first().click();
+    assert(await page.locator('.story-mission').count()===15,'Story index unavailable after cinematic replay');
   });
   await test('All 150 cards, 300 original quizzes, 150 tactical decisions and 15 chapter pairs valid',async()=>{
     const result=await page.evaluate(()=>{
