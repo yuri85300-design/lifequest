@@ -56,3 +56,20 @@ Chaque chapitre présente aussi un **atelier d'association de deux cartes prises
 **Sources et validations :** `native/story_campaign_281.cjs`, `native/story_ui_281.cjs`, `native/prime_v281_runtime.html`, `native/story_campaign_281.test.cjs` et workflows `story-prime281-preflight.yml` et `publish-prime281-ota.yml`. La campagne vérifie 150 dossiers, 300 questions originales, 150 décisions tactiques, 15 ateliers distincts, la non-validation des réponses incorrectes, les sauvegardes et le déroulement séquentiel.
 
 **Limites :** ces 150 décisions ne sont pas 150 validations indépendantes de tous les effets. Les interactions combinatoires du jeu et les errata officiels nécessitent toujours des tests sémantiques distincts, et les duels réels restent essentiels pour apprendre à jouer.
+
+
+## PRIME 2.8.2 — Audit narratif et accueil cinématique
+
+Cette révision corrige une incohérence majeure du dénouement : **la destruction ou la transparence du protocole SÉPULCRE dépendent désormais du choix du quinzième chapitre**, et non du nombre total de choix « option 2 » effectués auparavant. Le choix de confiance envers Iris au chapitre « Les cent cinquante miroirs » et la destination des preuves du chapitre « Le jardin des mensonges » modulent aussi l'épilogue.
+
+Les pages de chapitre distinguent à présent un **dossier lu (2/2)** d'une **carte maîtrisée (2/2 + décision tactique)**. Le bouton « Continuer » mène au premier dossier qui n'a pas encore été maîtrisé. Une mauvaise réponse replace l'exercice à l'écran au lieu de renvoyer le joueur tout en haut. Le scroll du chapitre est conservé après validation d'un combo ou d'un choix, et les jauges de progression sont nommées pour l'accessibilité.
+
+**L'accueil met la campagne en vedette** avec une bannière Night City sur les illustrations déjà embarquées, progression en chapitres, dossiers et décisions, deux appels à jouer/reprendre, et accès au duel libre en dessous. Il est conçu pour les écrans 320, 390, 768 et 1280 px, avec contraste élevé, parcours clavier, taille des boutons adaptée et respect de l'option de réduction des animations.
+
+### Vérifications de bout en bout
+
+Le script \`native/story_full_audit_282.cjs\` contrôle les quatre formats d'écran et **parcourt les quinze chapitres dans le navigateur** en ouvrant chacun des 150 dossiers, répondant aux 300 questions, terminant les 150 décisions tactiques et validant les quinze combos/choix narratifs. Il vérifie la sauvegarde à mi-parcours, le retour direct à l'histoire, la conclusion finale, l'autre issue, la conservation d'une progression à 100 % et l'ouverture d'un duel réel sans attribution de victoire fictive. Les rapports JSON/Markdown et les captures sont conservés en artefacts GitHub Actions.
+
+Les tests d'oracle sémantique du moteur, l'éditeur de decks, NOVICE et NOVICE RAGE restent des verrous de publication. **Ce protocole ne démontre pas que toutes les combinaisons possibles de 150 cartes sont officiellement exactes**, ni que le jeu est exempt de bugs sur tous les appareils Android.
+
+Code : \`native/story_campaign_282.cjs\`, \`native/story_ui_282.cjs\`, \`native/prime_v282_runtime.html\`, \`native/home_cinematic_282.css\`, \`native/story_campaign_282.test.cjs\` et \`native/story_full_audit_282.cjs\`.
