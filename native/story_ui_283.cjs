@@ -29,7 +29,7 @@ function create(ctx){
     const nextCard=c.cards.findIndex(id=>state.steps[id]!==2||state.practices?.[id]!==true);
     const choices=c.options.map((option,j)=>'<button class="btn '+(choice===j?'primary':'ghost')+'" data-story-choice="'+j+'" '+(p.completed?'disabled':'')+'>'+esc(option)+'</button>').join('');
     let html='<div class="screen">'+topbar('Chapitre '+(i+1)+' / '+chapters.length+' · '+c.title,'story')+'<div class="scroll pad story-scroll">'
-      +'<div class="story-chapter-scene">'+root.StoryCinema283.svgCity(c.place,i)+'<div><small>ACTE '+c.act+' · '+esc(c.place)+'</small><h2>'+esc(c.title)+'</h2><p>'+esc(c.intro)+'</p><button type="button" class="story-cinema-open" id="storyIntro">▶ Voir la scène cinématique</button></div></div>'
+      +'<div class="story-hero story-chapter-scene">'+root.StoryCinema283.svgCity(c.place,i)+'<div><small>ACTE '+c.act+' · '+esc(c.place)+'</small><h2>'+esc(c.title)+'</h2><p>'+esc(c.intro)+'</p><button type="button" class="story-cinema-open" id="storyIntro">▶ Voir la scène cinématique</button></div></div>'
       +'<div class="story-dialogue"><b>TRANSMISSION ENTRANTE</b><p>'+esc(c.scene)+'</p></div>'
       +'<section class="story-panel"><h3>'+esc(c.theme)+'</h3><p>Étudiez les '+c.cards.length+' cartes de ce chapitre. Chaque dossier comporte deux questions et reprend le texte de son effet.</p>'
       +'<strong>'+p.learned+'/'+p.total+' dossiers lus · '+p.practiced+'/'+p.total+' décisions tactiques réussies</strong>'
