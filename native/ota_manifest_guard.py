@@ -42,6 +42,11 @@ def publish(path):
     ):
         raise ValueError("Manifest URL does not point to the selected release")
 
+    release = json.loads(gh(f"repos/yuri85300-design/lifequest/releases/tags/prime-content-v{desired['version']}").stdout)
+    assets = [a for a in release.get("assets", []) if a.get("browser_download_url") == desired["url"] and a.get("state") == "uploaded"]
+    if len(assets) != 1 or assets[0].get("digest") != "sha256:" + desired["sha256"].lower():
+        raise ValueError("Published asset digest differs from tested archive; refusing manifest publication")
+
     for attempt in range(7):
         current_resp = gh(TARGET)
         current = json.loads(current_resp.stdout)
