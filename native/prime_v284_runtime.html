@@ -7807,8 +7807,9 @@ function homeScreen() {
           <p class="hub-desc">Une mémoire volée. Une ville sous surveillance. Une IA qui écrit ton destin. Entre dans une aventure où chaque carte compte et chaque décision a un prix.</p>
           <div class="hub-story-tags" aria-label="Contenu de la campagne"><span>15 CHAPITRES</span><span>150 CARTES</span><span>CHOIX MULTIPLES</span><span>DUELS RÉELS</span></div>
           <div class="hub-hero-actions">
-            <button type="button" class="hub-hero-cta" id="storyLaunch">${done?'EXPLORER LA CAMPAGNE':'DÉCOUVRIR L’HISTOIRE'} <span class="hub-arrow" aria-hidden="true">›</span></button>
+            <button type="button" class="hub-hero-cta" id="storyLaunch" data-nav="story">${done?'EXPLORER LA CAMPAGNE':'DÉCOUVRIR L’HISTOIRE'} <span class="hub-arrow" aria-hidden="true">›</span></button>
             ${nextButton}
+            <button type="button" class="hub-story-secondary" id="storyIndex">Index des chapitres</button>
           </div>
           <div class="hub-story-progress">
             <div class="hub-story-progress-head"><span>PROGRESSION DE L’ENQUÊTE</span><strong>${done}/${chapters.length} CHAPITRES</strong></div>
@@ -7850,7 +7851,8 @@ function homeScreen() {
   </div></div>`);
   const continueButton=app.querySelector('#storyContinue');
   if(continueButton)continueButton.onclick=()=>storyController().resume();
-  const storyLaunch=app.querySelector("#storyLaunch");if(storyLaunch)storyLaunch.onclick=()=>storyController().resume();
+  const storyLaunch=app.querySelector("#storyLaunch");if(storyLaunch)storyLaunch.onclick=(e)=>{e.stopPropagation();storyController().resume();};
+  const storyIndex=app.querySelector("#storyIndex");if(storyIndex)storyIndex.onclick=()=>storyController().afterDuelOrHome();
 }
 
 // ====================================== NIGHTMARE LAB // 300 vrais duels
