@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 28001,
-  "version": "2.8.1",
+  "version_code": 28002,
+  "version": "2.8.2",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.8.1/prime-content-v2.8.1.zip",
-  "sha256": "cf6d304bc502bac2b383c66138335230bd80c31e9264b1ae43cc0b7cf51df954",
-  "notes": "Les Cendres du Signal : 15 chapitres, 150 cartes, 300 quiz, 150 decisions de terrain, 15 ateliers de paires, duels reels. Anciennes sauvegardes conservees."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.8.2/prime-content-v2.8.2.zip",
+  "sha256": "1c159418571caeeb2ce70d48cff628f6c9f11e00c0531f17c2e88bb1b2c1f334",
+  "notes": "Accueil cinematographique centre sur la campagne, reprise directe, epilogues corriges et audit de tous les chapitres et cartes. Sauvegardes conservees."
 }
