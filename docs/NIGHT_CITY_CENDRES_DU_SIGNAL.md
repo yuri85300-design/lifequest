@@ -73,3 +73,18 @@ Le script \`native/story_full_audit_282.cjs\` contrôle les quatre formats d'éc
 Les tests d'oracle sémantique du moteur, l'éditeur de decks, NOVICE et NOVICE RAGE restent des verrous de publication. **Ce protocole ne démontre pas que toutes les combinaisons possibles de 150 cartes sont officiellement exactes**, ni que le jeu est exempt de bugs sur tous les appareils Android.
 
 Code : \`native/story_campaign_282.cjs\`, \`native/story_ui_282.cjs\`, \`native/prime_v282_runtime.html\`, \`native/home_cinematic_282.css\`, \`native/story_campaign_282.test.cjs\` et \`native/story_full_audit_282.cjs\`.
+
+
+## PRIME 2.8.3 — Cinématiques, scènes illustrées et transitions entre les duels
+
+La campagne « Les Cendres du Signal » dispose maintenant d'un moteur de séquences cinématographiques autonome (\`native/story_cinema_283.cjs\`). Il compose des **illustrations vectorielles originales de Night City** selon le district du chapitre (Watson, Pacifica, Dogtown, Badlands, Corpo Plaza, etc.) et affiche les illustrations des cartes françaises déjà présentes dans le jeu. Le décor ne dépend pas d'images Internet et reste compatible avec la mise à jour OTA HTML/JavaScript.
+
+Les dialogues progressent par fragments, avec une révélation progressive du texte, une commande **Suivant** qui termine d'abord la phrase puis avance, ainsi que les commandes **Passer**, **Retour**, **Vitesse** et **Son**. Les profils de Mara, Iris, Kite, Voss et SÉPULCRE ont des traitements holographiques distincts. Les effets audio sont des bips électroniques synthétisés localement, facultatifs et désactivés par défaut ; **aucune musique protégée ou bande-son externe n'est utilisée**. Les réglages d'accessibilité « réduction des animations » désactivent l'effet de frappe.
+
+Les **15 chapitres** possèdent chacun un décor d'ouverture illustré et une séquence narrative consultable. Les duels de campagne déclenchent **un briefing avant le véritable match**. Une fois une partie réellement terminée, le retour à l'histoire ouvre une scène de victoire ou de défaite adaptée au résultat **enregistré par le moteur** ; aucun effet de scène n'attribue de victoire. Le choix narratif du chapitre dispose également de sa transmission de conséquences, qui ne révèle pas les informations des chapitres futurs.
+
+Les préférences (vitesse, son, scènes déjà vues) utilisent \`septgigs.storyCinema283\`. Les débriefings sont conservés temporairement dans \`septgigs.storyCinemaPending283\`. Ces deux clés sont nouvelles : la progression précédente (\`septgigs.storyCindersV1\`), les decks, la collection et les sauvegardes de parties restent indépendants et ne sont pas écrasés.
+
+**Vérifications** : \`native/story_campaign_283.test.cjs\` examine le modèle de 75 scènes (cinq variantes par chapitre), l'intégrité des illustrations, l'absence de spoilers dans les interludes, les commandes de dialogue, les préférences et la non-création de fausses victoires. \`native/story_full_audit_283.cjs\` continue à jouer les 15 chapitres et 150 dossiers via les vrais écrans, ainsi que le briefing avant duel. La publication 2.8.3 est conditionnée par ces tests et par NOVICE/NOVICE RAGE.
+
+**Limites explicites** : les portraits sont des représentations holographiques vectorielles, non des vidéos pré-rendues ou de la 3D. Les scènes sont interactives mais il ne s'agit pas d'un moteur cinématique Unreal Engine. La validation exhaustive des effets officiels des cartes et des interactions reste un chantier distinct.
