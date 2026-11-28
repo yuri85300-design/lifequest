@@ -1,0 +1,1238 @@
+{
+  "schema": 1,
+  "status": "STORYBOARD_ONLY_NOT_RENDERED_NOT_INTEGRATED",
+  "scope": "15 existing chapter IDs; original plot and illustrations; proposed lore references subject to rights clearance",
+  "rights": {
+    "publicDistribution": "NOT_CLEARED",
+    "reference": "https://www.cdprojektred.com/fr/fan-content",
+    "note": "Article 3 requests no mobile games/apps based on their games. Obtain permission for the intended use; do not assume existing TCG rights extend to 2077/Edgerunners/Phantom Liberty."
+  },
+  "art": {
+    "style": "2D retro mobile RPG, detailed pixel art or painted sprite aesthetic; high contrast, expressive characters, distinct compositions, no baked-in dialogue, no copied screenshots",
+    "format": "WebP",
+    "target": "1280x720 landscape with portrait-safe center composition; offline",
+    "characterContinuity": "Mara Vex, Iris, Kite, Voss are original campaign characters; establish model sheets before rendering",
+    "fallback": "Never count an SVG, placeholder, or missing image as completed art"
+  },
+  "flow": [
+    "establish",
+    "arrival",
+    "event",
+    "lesson",
+    "decision",
+    "pre_duel",
+    "real_duel",
+    "win_or_loss",
+    "choice_a_or_b_when_applicable",
+    "next_chapter_or_retry"
+  ],
+  "chapters": [
+    {
+      "id": "signal",
+      "place": "Watson / Kabuki",
+      "factions": [
+        "Maelstrom",
+        "fixers"
+      ],
+      "frames": [
+        {
+          "id": "signal-establish",
+          "slot": "establish",
+          "description": "Vue aérienne des mégabâtiments sous la pluie",
+          "asset": "story-art/signal/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "signal-arrival",
+          "slot": "arrival",
+          "description": "Cargo abandonné dans une ruelle",
+          "asset": "story-art/signal/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "signal-event",
+          "slot": "event",
+          "description": "Message holographique anonyme",
+          "asset": "story-art/signal/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "signal-lesson",
+          "slot": "lesson",
+          "description": "Mara Vex au comptoir d'un bar",
+          "asset": "story-art/signal/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "signal-decision",
+          "slot": "decision",
+          "description": "Marchand clandestin et démonstration des Eddies",
+          "asset": "story-art/signal/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "signal-pre_duel",
+          "slot": "pre_duel",
+          "description": "Embuscade au quai",
+          "asset": "story-art/signal/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "signal-choice_a",
+          "slot": "choice_a",
+          "description": "Iris déchiffre SÉPULCRE",
+          "asset": "story-art/signal/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "signal-choice_b",
+          "slot": "choice_b",
+          "description": "Le fragment porte un sceau Arasaka",
+          "asset": "story-art/signal/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "signal-win",
+          "slot": "win",
+          "description": "La caisse volée s'ouvre",
+          "asset": "story-art/signal/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "signal-loss",
+          "slot": "loss",
+          "description": "Retraite sous la pluie",
+          "asset": "story-art/signal/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "mask",
+      "place": "Watson / marché nocturne",
+      "factions": [
+        "Mox",
+        "fixers"
+      ],
+      "frames": [
+        {
+          "id": "mask-establish",
+          "slot": "establish",
+          "description": "Marché encombré sous les enseignes",
+          "asset": "story-art/mask/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mask-arrival",
+          "slot": "arrival",
+          "description": "Trois identités sur un terminal",
+          "asset": "story-art/mask/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mask-event",
+          "slot": "event",
+          "description": "Iris branche une interface",
+          "asset": "story-art/mask/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mask-lesson",
+          "slot": "lesson",
+          "description": "Présentation des trois Légendes et de leur RAM",
+          "asset": "story-art/mask/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mask-decision",
+          "slot": "decision",
+          "description": "Contrôle hostile au marché",
+          "asset": "story-art/mask/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mask-pre_duel",
+          "slot": "pre_duel",
+          "description": "Adversaire face au terminal",
+          "asset": "story-art/mask/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mask-choice_a",
+          "slot": "choice_a",
+          "description": "Signature de combat révélée",
+          "asset": "story-art/mask/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mask-choice_b",
+          "slot": "choice_b",
+          "description": "Porte logique ouverte",
+          "asset": "story-art/mask/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mask-win",
+          "slot": "win",
+          "description": "Coffre des identités",
+          "asset": "story-art/mask/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mask-loss",
+          "slot": "loss",
+          "description": "Fuite parmi les étals",
+          "asset": "story-art/mask/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "latency",
+      "place": "Little China / métro",
+      "factions": [
+        "Maelstrom"
+      ],
+      "frames": [
+        {
+          "id": "latency-establish",
+          "slot": "establish",
+          "description": "Entrée de métro abandonnée",
+          "asset": "story-art/latency/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "latency-arrival",
+          "slot": "arrival",
+          "description": "Kite blessé sur un quai",
+          "asset": "story-art/latency/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "latency-event",
+          "slot": "event",
+          "description": "Patrouille cybernétique",
+          "asset": "story-art/latency/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "latency-lesson",
+          "slot": "lesson",
+          "description": "Kite montre la Latence sur une interface",
+          "asset": "story-art/latency/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "latency-decision",
+          "slot": "decision",
+          "description": "Capteurs et passages alternatifs",
+          "asset": "story-art/latency/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "latency-pre_duel",
+          "slot": "pre_duel",
+          "description": "Face-à-face sur les rails",
+          "asset": "story-art/latency/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "latency-choice_a",
+          "slot": "choice_a",
+          "description": "Capteur désactivé",
+          "asset": "story-art/latency/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "latency-choice_b",
+          "slot": "choice_b",
+          "description": "Couloir de service",
+          "asset": "story-art/latency/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "latency-win",
+          "slot": "win",
+          "description": "Émetteur dans le train vide",
+          "asset": "story-art/latency/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "latency-loss",
+          "slot": "loss",
+          "description": "Retraite vers la station",
+          "asset": "story-art/latency/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "shield",
+      "place": "Heywood / El Coyote Cojo",
+      "factions": [
+        "Valentinos",
+        "6th Street"
+      ],
+      "frames": [
+        {
+          "id": "shield-establish",
+          "slot": "establish",
+          "description": "Façades et fresques du quartier",
+          "asset": "story-art/shield/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "shield-arrival",
+          "slot": "arrival",
+          "description": "Civils barricadés",
+          "asset": "story-art/shield/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "shield-event",
+          "slot": "event",
+          "description": "Écrans diffusant des ordres contradictoires",
+          "asset": "story-art/shield/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "shield-lesson",
+          "slot": "lesson",
+          "description": "Kite enseigne BLOCKER",
+          "asset": "story-art/shield/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "shield-decision",
+          "slot": "decision",
+          "description": "Un témoin surgit",
+          "asset": "story-art/shield/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "shield-pre_duel",
+          "slot": "pre_duel",
+          "description": "Confrontation dans la rue",
+          "asset": "story-art/shield/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "shield-choice_a",
+          "slot": "choice_a",
+          "description": "Civils secourus dans un tunnel",
+          "asset": "story-art/shield/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "shield-choice_b",
+          "slot": "choice_b",
+          "description": "Témoin protégé",
+          "asset": "story-art/shield/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "shield-win",
+          "slot": "win",
+          "description": "Écrans ennemis neutralisés",
+          "asset": "story-art/shield/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "shield-loss",
+          "slot": "loss",
+          "description": "Repli derrière la barricade",
+          "asset": "story-art/shield/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "forge",
+      "place": "Santo Domingo / atelier",
+      "factions": [
+        "6th Street",
+        "techniciens"
+      ],
+      "frames": [
+        {
+          "id": "forge-establish",
+          "slot": "establish",
+          "description": "Zone industrielle au crépuscule",
+          "asset": "story-art/forge/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "forge-arrival",
+          "slot": "arrival",
+          "description": "Atelier souterrain et bras mécaniques",
+          "asset": "story-art/forge/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "forge-event",
+          "slot": "event",
+          "description": "Implants gravés de noms de cartes",
+          "asset": "story-art/forge/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "forge-lesson",
+          "slot": "lesson",
+          "description": "Iris montre les restrictions de porteur",
+          "asset": "story-art/forge/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "forge-decision",
+          "slot": "decision",
+          "description": "Deux prototypes sur un établi",
+          "asset": "story-art/forge/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "forge-pre_duel",
+          "slot": "pre_duel",
+          "description": "Intrusion dans l'atelier",
+          "asset": "story-art/forge/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "forge-choice_a",
+          "slot": "choice_a",
+          "description": "Module défensif sécurisé",
+          "asset": "story-art/forge/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "forge-choice_b",
+          "slot": "choice_b",
+          "description": "Module de repérage récupéré",
+          "asset": "story-art/forge/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "forge-win",
+          "slot": "win",
+          "description": "Processeur anormal découvert",
+          "asset": "story-art/forge/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "forge-loss",
+          "slot": "loss",
+          "description": "Évacuation de l'atelier",
+          "asset": "story-art/forge/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "pacifica",
+      "place": "Pacifica / cinéma",
+      "factions": [
+        "Voodoo Boys",
+        "Animals"
+      ],
+      "frames": [
+        {
+          "id": "pacifica-establish",
+          "slot": "establish",
+          "description": "Complexe de loisirs délabré",
+          "asset": "story-art/pacifica/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "pacifica-arrival",
+          "slot": "arrival",
+          "description": "Cinéma inondé",
+          "asset": "story-art/pacifica/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "pacifica-event",
+          "slot": "event",
+          "description": "Projection de vies impossibles",
+          "asset": "story-art/pacifica/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "pacifica-lesson",
+          "slot": "lesson",
+          "description": "Iris dans une chaise de netrunner",
+          "asset": "story-art/pacifica/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "pacifica-decision",
+          "slot": "decision",
+          "description": "Fenêtre QUICK sur une interface",
+          "asset": "story-art/pacifica/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "pacifica-pre_duel",
+          "slot": "pre_duel",
+          "description": "Présence hostile dans le réseau",
+          "asset": "story-art/pacifica/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "pacifica-choice_a",
+          "slot": "choice_a",
+          "description": "Relais physique coupé",
+          "asset": "story-art/pacifica/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "pacifica-choice_b",
+          "slot": "choice_b",
+          "description": "Trace vers Voss",
+          "asset": "story-art/pacifica/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "pacifica-win",
+          "slot": "win",
+          "description": "Simulation démasquée",
+          "asset": "story-art/pacifica/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "pacifica-loss",
+          "slot": "loss",
+          "description": "Déconnexion d'urgence",
+          "asset": "story-art/pacifica/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "triggers",
+      "place": "Japantown / Westbrook",
+      "factions": [
+        "Tyger Claws",
+        "rockers"
+      ],
+      "frames": [
+        {
+          "id": "triggers-establish",
+          "slot": "establish",
+          "description": "Rue verticale aux néons",
+          "asset": "story-art/triggers/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "triggers-arrival",
+          "slot": "arrival",
+          "description": "Panneaux publicitaires synchronisés",
+          "asset": "story-art/triggers/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "triggers-event",
+          "slot": "event",
+          "description": "Mara observe les messages cachés",
+          "asset": "story-art/triggers/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "triggers-lesson",
+          "slot": "lesson",
+          "description": "Événements et déclencheurs sur un terminal",
+          "asset": "story-art/triggers/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "triggers-decision",
+          "slot": "decision",
+          "description": "Chanteuse virtuelle interrompue",
+          "asset": "story-art/triggers/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "triggers-pre_duel",
+          "slot": "pre_duel",
+          "description": "Confrontation en coulisses",
+          "asset": "story-art/triggers/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "triggers-choice_a",
+          "slot": "choice_a",
+          "description": "Journal des réactions extrait",
+          "asset": "story-art/triggers/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "triggers-choice_b",
+          "slot": "choice_b",
+          "description": "Compte écran détecté",
+          "asset": "story-art/triggers/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "triggers-win",
+          "slot": "win",
+          "description": "Archives de simulations ouvertes",
+          "asset": "story-art/triggers/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "triggers-loss",
+          "slot": "loss",
+          "description": "Sortie de secours",
+          "asset": "story-art/triggers/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "gigs",
+      "place": "Westbrook / zone portuaire",
+      "factions": [
+        "fixers",
+        "mercenaires"
+      ],
+      "frames": [
+        {
+          "id": "gigs-establish",
+          "slot": "establish",
+          "description": "Quais et skyline",
+          "asset": "story-art/gigs/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "gigs-arrival",
+          "slot": "arrival",
+          "description": "Mara déploie une carte des sept contrats",
+          "asset": "story-art/gigs/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "gigs-event",
+          "slot": "event",
+          "description": "Contrat transféré sur écran",
+          "asset": "story-art/gigs/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "gigs-lesson",
+          "slot": "lesson",
+          "description": "Kite explique le vol de Gigs",
+          "asset": "story-art/gigs/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "gigs-decision",
+          "slot": "decision",
+          "description": "Course au terminal de transfert",
+          "asset": "story-art/gigs/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "gigs-pre_duel",
+          "slot": "pre_duel",
+          "description": "Adversaire garde les accès",
+          "asset": "story-art/gigs/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "gigs-choice_a",
+          "slot": "choice_a",
+          "description": "Transfert intercepté",
+          "asset": "story-art/gigs/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "gigs-choice_b",
+          "slot": "choice_b",
+          "description": "Propriétaire révélé",
+          "asset": "story-art/gigs/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "gigs-win",
+          "slot": "win",
+          "description": "Sept contrats falsifiés",
+          "asset": "story-art/gigs/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "gigs-loss",
+          "slot": "loss",
+          "description": "Piste échappée vers la ville",
+          "asset": "story-art/gigs/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "eddies",
+      "place": "City Center / salle d'échange",
+      "factions": [
+        "courtiers",
+        "corporations"
+      ],
+      "frames": [
+        {
+          "id": "eddies-establish",
+          "slot": "establish",
+          "description": "Tours de verre au milieu de la foule",
+          "asset": "story-art/eddies/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "eddies-arrival",
+          "slot": "arrival",
+          "description": "Bourse clandestine des souvenirs",
+          "asset": "story-art/eddies/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "eddies-event",
+          "slot": "event",
+          "description": "Comptes de citoyens décédés",
+          "asset": "story-art/eddies/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "eddies-lesson",
+          "slot": "lesson",
+          "description": "Iris compare coût réduit et coût payé",
+          "asset": "story-art/eddies/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "eddies-decision",
+          "slot": "decision",
+          "description": "Registres financiers concurrents",
+          "asset": "story-art/eddies/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "eddies-pre_duel",
+          "slot": "pre_duel",
+          "description": "Agents interceptent l'équipe",
+          "asset": "story-art/eddies/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "eddies-choice_a",
+          "slot": "choice_a",
+          "description": "Achats de Voss dévoilés",
+          "asset": "story-art/eddies/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "eddies-choice_b",
+          "slot": "choice_b",
+          "description": "Profils des victimes extraits",
+          "asset": "story-art/eddies/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "eddies-win",
+          "slot": "win",
+          "description": "Laboratoire prédictif identifié",
+          "asset": "story-art/eddies/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "eddies-loss",
+          "slot": "loss",
+          "description": "Retour sous surveillance",
+          "asset": "story-art/eddies/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "corpo",
+      "place": "Corpo Plaza / Arasaka",
+      "factions": [
+        "Arasaka",
+        "Militech en arrière-plan"
+      ],
+      "frames": [
+        {
+          "id": "corpo-establish",
+          "slot": "establish",
+          "description": "Place monumentale corporatiste",
+          "asset": "story-art/corpo/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "corpo-arrival",
+          "slot": "arrival",
+          "description": "Portique aux identités multiples",
+          "asset": "story-art/corpo/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "corpo-event",
+          "slot": "event",
+          "description": "Agents aux ordres contradictoires",
+          "asset": "story-art/corpo/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "corpo-lesson",
+          "slot": "lesson",
+          "description": "Mara explique la compatibilité des Légendes",
+          "asset": "story-art/corpo/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "corpo-decision",
+          "slot": "decision",
+          "description": "Preuves sur une console sécurisée",
+          "asset": "story-art/corpo/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "corpo-pre_duel",
+          "slot": "pre_duel",
+          "description": "Face-à-face en salle de données",
+          "asset": "story-art/corpo/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "corpo-choice_a",
+          "slot": "choice_a",
+          "description": "Conseil propose un marché",
+          "asset": "story-art/corpo/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "corpo-choice_b",
+          "slot": "choice_b",
+          "description": "Diffusion aux habitants",
+          "asset": "story-art/corpo/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "corpo-win",
+          "slot": "win",
+          "description": "Voss perd le contrôle",
+          "asset": "story-art/corpo/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "corpo-loss",
+          "slot": "loss",
+          "description": "Exfiltration",
+          "asset": "story-art/corpo/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "road",
+      "place": "Badlands",
+      "factions": [
+        "Aldecaldos",
+        "Wraiths"
+      ],
+      "frames": [
+        {
+          "id": "road-establish",
+          "slot": "establish",
+          "description": "Désert et panneaux publicitaires",
+          "asset": "story-art/road/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "road-arrival",
+          "slot": "arrival",
+          "description": "Convoi sans conducteur",
+          "asset": "story-art/road/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "road-event",
+          "slot": "event",
+          "description": "Passagers autour d'un feu",
+          "asset": "story-art/road/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "road-lesson",
+          "slot": "lesson",
+          "description": "Kite inspecte un équipement",
+          "asset": "story-art/road/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "road-decision",
+          "slot": "decision",
+          "description": "Noyau de sauvegarde dans le camion",
+          "asset": "story-art/road/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "road-pre_duel",
+          "slot": "pre_duel",
+          "description": "Interception du convoi",
+          "asset": "story-art/road/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "road-choice_a",
+          "slot": "choice_a",
+          "description": "Noyau isolé",
+          "asset": "story-art/road/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "road-choice_b",
+          "slot": "choice_b",
+          "description": "Noyau conservé",
+          "asset": "story-art/road/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "road-win",
+          "slot": "win",
+          "description": "Copie du Signal révélée",
+          "asset": "story-art/road/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "road-loss",
+          "slot": "loss",
+          "description": "Refuge nomade",
+          "asset": "story-art/road/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "dice",
+      "place": "Rancho Coronado",
+      "factions": [
+        "netrunners",
+        "6th Street"
+      ],
+      "frames": [
+        {
+          "id": "dice-establish",
+          "slot": "establish",
+          "description": "Banlieue industrielle et pavillons",
+          "asset": "story-art/dice/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "dice-arrival",
+          "slot": "arrival",
+          "description": "Observatoire clandestin",
+          "asset": "story-art/dice/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "dice-event",
+          "slot": "event",
+          "description": "Tableau des simulations",
+          "asset": "story-art/dice/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "dice-lesson",
+          "slot": "lesson",
+          "description": "Iris distingue nombre de Gigs et Street Cred",
+          "asset": "story-art/dice/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "dice-decision",
+          "slot": "decision",
+          "description": "Deux preuves statistiques",
+          "asset": "story-art/dice/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "dice-pre_duel",
+          "slot": "pre_duel",
+          "description": "Intrusion au laboratoire",
+          "asset": "story-art/dice/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "dice-choice_a",
+          "slot": "choice_a",
+          "description": "Tirages publiés",
+          "asset": "story-art/dice/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "dice-choice_b",
+          "slot": "choice_b",
+          "description": "Hypothèses exposées",
+          "asset": "story-art/dice/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "dice-win",
+          "slot": "win",
+          "description": "Manipulation de Voss dévoilée",
+          "asset": "story-art/dice/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "dice-loss",
+          "slot": "loss",
+          "description": "Sauvegarde des données",
+          "asset": "story-art/dice/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "quick",
+      "place": "Dogtown",
+      "factions": [
+        "Barghest",
+        "intermédiaires"
+      ],
+      "frames": [
+        {
+          "id": "quick-establish",
+          "slot": "establish",
+          "description": "Mur de Dogtown et marché de récupération",
+          "asset": "story-art/quick/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "quick-arrival",
+          "slot": "arrival",
+          "description": "Contrôle d'accès de la milice",
+          "asset": "story-art/quick/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "quick-event",
+          "slot": "event",
+          "description": "Sas aux réactions changeantes",
+          "asset": "story-art/quick/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "quick-lesson",
+          "slot": "lesson",
+          "description": "Kite expose la fenêtre de réponse",
+          "asset": "story-art/quick/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "quick-decision",
+          "slot": "decision",
+          "description": "Console du sas",
+          "asset": "story-art/quick/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "quick-pre_duel",
+          "slot": "pre_duel",
+          "description": "Confrontation au seuil",
+          "asset": "story-art/quick/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "quick-choice_a",
+          "slot": "choice_a",
+          "description": "Fausse alerte déclenchée",
+          "asset": "story-art/quick/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "quick-choice_b",
+          "slot": "choice_b",
+          "description": "Fenêtre réelle exploitée",
+          "asset": "story-art/quick/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "quick-win",
+          "slot": "win",
+          "description": "Salle des IA découverte",
+          "asset": "story-art/quick/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "quick-loss",
+          "slot": "loss",
+          "description": "Retraite du sas",
+          "asset": "story-art/quick/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "mirror",
+      "place": "City Center / ancienne clinique",
+      "factions": [
+        "ripperdocs",
+        "NetWatch en arrière-plan"
+      ],
+      "frames": [
+        {
+          "id": "mirror-establish",
+          "slot": "establish",
+          "description": "Clinique abandonnée au pied des tours",
+          "asset": "story-art/mirror/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mirror-arrival",
+          "slot": "arrival",
+          "description": "Couloir de dossiers médicaux",
+          "asset": "story-art/mirror/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mirror-event",
+          "slot": "event",
+          "description": "Cent cinquante archives tactiques",
+          "asset": "story-art/mirror/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mirror-lesson",
+          "slot": "lesson",
+          "description": "Mara présente les familles de cartes",
+          "asset": "story-art/mirror/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mirror-decision",
+          "slot": "decision",
+          "description": "Iris découvre son propre dossier",
+          "asset": "story-art/mirror/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mirror-pre_duel",
+          "slot": "pre_duel",
+          "description": "Confrontation devant les serveurs",
+          "asset": "story-art/mirror/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mirror-choice_a",
+          "slot": "choice_a",
+          "description": "Iris remet sa clé",
+          "asset": "story-art/mirror/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mirror-choice_b",
+          "slot": "choice_b",
+          "description": "Journaux complets ouverts",
+          "asset": "story-art/mirror/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mirror-win",
+          "slot": "win",
+          "description": "Alliance face au Signal",
+          "asset": "story-art/mirror/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "mirror-loss",
+          "slot": "loss",
+          "description": "Repli et préparation",
+          "asset": "story-art/mirror/loss.webp",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "id": "sepulcre",
+      "place": "Tour de données originale",
+      "factions": [
+        "Voss",
+        "IA SÉPULCRE"
+      ],
+      "frames": [
+        {
+          "id": "sepulcre-establish",
+          "slot": "establish",
+          "description": "Tour isolée dans la skyline",
+          "asset": "story-art/sepulcre/establish.webp",
+          "status": "planned"
+        },
+        {
+          "id": "sepulcre-arrival",
+          "slot": "arrival",
+          "description": "Salle du noyau",
+          "asset": "story-art/sepulcre/arrival.webp",
+          "status": "planned"
+        },
+        {
+          "id": "sepulcre-event",
+          "slot": "event",
+          "description": "Voss propose son marché",
+          "asset": "story-art/sepulcre/event.webp",
+          "status": "planned"
+        },
+        {
+          "id": "sepulcre-lesson",
+          "slot": "lesson",
+          "description": "Iris et Mara face au terminal",
+          "asset": "story-art/sepulcre/lesson.webp",
+          "status": "planned"
+        },
+        {
+          "id": "sepulcre-decision",
+          "slot": "decision",
+          "description": "Dernière synthèse tactique",
+          "asset": "story-art/sepulcre/decision.webp",
+          "status": "planned"
+        },
+        {
+          "id": "sepulcre-pre_duel",
+          "slot": "pre_duel",
+          "description": "Confrontation finale",
+          "asset": "story-art/sepulcre/pre_duel.webp",
+          "status": "planned"
+        },
+        {
+          "id": "sepulcre-choice_a",
+          "slot": "choice_a",
+          "description": "Choix de destruction après victoire",
+          "asset": "story-art/sepulcre/choice_a.webp",
+          "status": "planned"
+        },
+        {
+          "id": "sepulcre-choice_b",
+          "slot": "choice_b",
+          "description": "Choix de transparence après victoire",
+          "asset": "story-art/sepulcre/choice_b.webp",
+          "status": "planned"
+        },
+        {
+          "id": "sepulcre-win",
+          "slot": "win",
+          "description": "Aube sur Night City selon le choix",
+          "asset": "story-art/sepulcre/win.webp",
+          "status": "planned"
+        },
+        {
+          "id": "sepulcre-loss",
+          "slot": "loss",
+          "description": "Défaite et retour au dernier point de contrôle",
+          "asset": "story-art/sepulcre/loss.webp",
+          "status": "planned"
+        }
+      ]
+    }
+  ],
+  "acceptance": [
+    "Start story opens first illustrated scene directly",
+    "Every narrative beat changes artwork; choices show branch-specific art",
+    "No manufactured duel outcome; loss permits retry; existing saves preserved",
+    "All 150 cards remain in campaign; meaningful real-engine exercises for card effects",
+    "Verify unique asset IDs, actual image decoding, offline operation, phone layout, all branches and archive SHA-256",
+    "No public release of unlicensed content"
+  ]
+}
