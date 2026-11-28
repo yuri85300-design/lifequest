@@ -7434,7 +7434,7 @@ function homeScreen() {
   const percentage=Math.round(100*done/Math.max(1,chapters.length));
   const nextButton=nextChapter?
     '<button type="button" class="hub-story-secondary" id="storyContinue">↳ Continuer · Chapitre '+String(nextIndex+1).padStart(2,'0')+'</button>':
-    '<button type="button" class="hub-story-secondary" data-nav="story">↳ Revoir mon épilogue</button>';
+    '<button type="button" class="hub-story-secondary" data-nav="setup">↳ Rejouer un duel</button>';
   const gallery=['adam-smasher-ender-of-legends','johnny-silverhand-rocking-renegade','panam-palmer-nomad-cavalry']
     .map((id,i)=> {
       const art=cardArt(id);
