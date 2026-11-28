@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 28003,
-  "version": "2.8.3",
+  "version_code": 28004,
+  "version": "2.8.4",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.8.3/prime-content-v2.8.3.zip",
-  "sha256": "36919598b864bf544fe9dcb760b4b959229dbc09e354c50cd1d7e209b3455d27",
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.8.4/prime-content-v2.8.4.zip",
+  "sha256": "57b40bb68048ae18ff7588123f087976919fedca965089b15640fdaafd203254",
   "notes": "Cinématiques de 15 chapitres, dialogues défilants, illustrations SVG, sons optionnels, transitions avant/après les duels. Sauvegardes conservées."
 }
