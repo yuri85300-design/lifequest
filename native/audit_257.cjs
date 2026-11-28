@@ -43,12 +43,23 @@ const ctx={window,document,app,S,console,setTimeout,clearTimeout,
   GameArchive:{read(){return archive}},
   persistenceAvailable(){return true},
 };
+// The campaign-led homepage consumes a new story module: mock its read-only
+// public interface, then continue auditing the real isolated home implementation.
+window.StoryCampaign={available(chapters,state,index){return index===0;}};
+ctx.storyController=()=>({
+  chapters:Array.from({length:15},(_,i)=>({id:'chapter-'+i,cards:Array(10).fill('placeholder')})),
+  read(){return {complete:[],steps:{},practices:{},duels:[]};},
+  resume(){}
+});
 window.Native7Gigs={checkForUpdates(){updates++}};
 vm.createContext(ctx);
 vm.runInContext(html.slice(start,end)+'\nglobalThis.F={mount,homeMenu,requestPrimeUpdate}',ctx);
 vm.runInContext(html.slice(hs,he)+'\nglobalThis.H=homeScreen',ctx);
 ctx.H();
 assert(app.querySelector('.hub-hero'),'TCG hero missing');
+assert(app.querySelector('.hub-story-hero [data-nav="story"]'),'Main hero must invite players into the campaign');
+assert(app.querySelector('#storyContinue'),'Homepage must offer a direct chapter resume');
+assert(app.querySelector('.hub-story-meter[aria-valuenow="0"]'),'Homepage story progress must be accessible and initialized');
 assert(app.querySelector('.hub-shell'),'Main shell missing');
 assert(app.querySelector('.hub-menu[data-open-home-menu]'),'Header menu missing');
 assert(!app.querySelector('.prime-update-dock'),'Old pinned update dock must not obscure home');
