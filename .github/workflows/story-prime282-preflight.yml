@@ -1,0 +1,53 @@
+name: PRIME 2.8.2 - Audit integral campagne et accueil
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'native/prime_v282_runtime.html'
+      - 'native/story_campaign_282.cjs'
+      - 'native/story_ui_282.cjs'
+      - 'native/story_campaign_282.test.cjs'
+      - 'native/story_full_audit_282.cjs'
+      - 'native/home_cinematic_282.css'
+      - '.github/workflows/story-prime282-preflight.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: story-prime282-validation
+  cancel-in-progress: true
+jobs:
+  story:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Installer Playwright et Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Construire le paquet reel PRIME 2.8.2
+        run: |
+          python3 native/build_ota_content.py --source native/prime_v282_runtime.html --version 2.8.2 --version-code 28002 --out /tmp/prime282-story
+      - name: Verifier 15 chapitres, 150 cartes, 150 decisions, 15 paires et la migration des sauvegardes
+        run: |
+          node native/story_campaign_282.test.cjs /tmp/prime282-story | tee /tmp/story282-test.json
+          grep -Fq '"status": "PASS"' /tmp/story282-test.json
+      - name: Parcourir les quinze chapitres et cent cinquante exercices depuis l'interface
+        run: |
+          node native/story_full_audit_282.cjs /tmp/prime282-story /tmp/story282-full-audit | tee /tmp/story282-full-result.json
+          grep -Fq '"status": "PASS"' /tmp/story282-full-result.json
+      - name: Publier les preuves de validation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prime282-story-validation
+          path: |
+            /tmp/story282-test.json
+            /tmp/story282-full-result.json
+            /tmp/story282-full-audit/
+            /tmp/prime282-story/latest.json
+          if-no-files-found: warn
