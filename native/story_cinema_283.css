@@ -93,3 +93,35 @@
  color:#e9f4f8}
 .story-duel-debrief b{color:#f9d18d}
 .story-duel-debrief button{margin-top:9px;min-height:44px}
+
+
+/* Every scene uses a distinct holographic actor treatment, not a shared face. */
+.cinema-portrait[data-cinema-voice="IRIS"]{filter:drop-shadow(0 0 16px #4ee9ef92)}
+.cinema-portrait[data-cinema-voice="IRIS"] .cinema-portrait-head{background:linear-gradient(140deg,#8de9e9,#31688c 57%,#111f45);
+ border-radius:48% 44% 39% 42%;box-shadow:0 0 18px #22d8e3b6}
+.cinema-portrait[data-cinema-voice="IRIS"] .cinema-portrait-head::before{background:linear-gradient(130deg,#07152f,#228d9c,#83ebee);
+ border-radius:36% 40% 20% 42%}
+.cinema-portrait[data-cinema-voice="IRIS"] .cinema-portrait-body{background:linear-gradient(130deg,#11243d,#154654,#17243e);
+ border-top:2px solid #6ff9ee}
+.cinema-portrait[data-cinema-voice="KITE"]{filter:drop-shadow(0 0 14px #d0ae8d70)}
+.cinema-portrait[data-cinema-voice="KITE"] .cinema-portrait-head{background:linear-gradient(140deg,#ad8b7c,#725b62,#342635);
+ width:50%;height:41%;border-radius:46% 46% 40% 43%}
+.cinema-portrait[data-cinema-voice="KITE"] .cinema-portrait-head::before{background:linear-gradient(130deg,#181828,#383644,#121b30);
+ border-radius:48% 39% 15% 13%;top:-16%;height:40%}
+.cinema-portrait[data-cinema-voice="KITE"] .cinema-portrait-body{width:112%;background:linear-gradient(155deg,#343d46,#171c29,#353340);
+ border-top:2px solid #f1bc7b}
+.cinema-portrait[data-cinema-voice="VOSS"]{filter:drop-shadow(0 0 15px #ec768985)}
+.cinema-portrait[data-cinema-voice="VOSS"] .cinema-portrait-head{background:linear-gradient(140deg,#e8a6a6,#a4656d 57%,#4a293a)}
+.cinema-portrait[data-cinema-voice="VOSS"] .cinema-portrait-head::before{background:#1c2235;top:-6%;height:34%;
+ border-radius:14% 30% 8% 5%}
+.cinema-portrait[data-cinema-voice="VOSS"] .cinema-portrait-body{background:linear-gradient(135deg,#282d39,#0e1425);
+ border-top:4px solid #c9b9bc}
+.cinema-portrait[data-cinema-voice="SIGNAL"]{filter:drop-shadow(0 0 23px #eb3b76a5)}
+.cinema-portrait[data-cinema-voice="SIGNAL"] .cinema-portrait-head{background:repeating-linear-gradient(0deg,#dc4a95 0 5px,#292c57 6px 11px);
+ border-radius:17%;box-shadow:0 0 45px #da427b}
+.cinema-portrait[data-cinema-voice="SIGNAL"] .cinema-portrait-head::before{background:#040b20d0;border-radius:8%;height:21%;top:24%}
+.cinema-portrait[data-cinema-voice="SIGNAL"] .cinema-portrait-body{background:linear-gradient(135deg,#671e52,#15132c);
+ border:1px solid #e85b88}
+.cinema-portrait[data-cinema-voice="SYSTEM"]{opacity:.18}
+@keyframes cinema-rain{0%{transform:translateY(-7px) scale(1.025)}100%{transform:translateY(7px) scale(1.025)}}
+@media(prefers-reduced-motion:no-preference){.cinema-background svg{animation:cinema-rain 2.7s ease-in-out alternate infinite}}
