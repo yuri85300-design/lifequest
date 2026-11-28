@@ -57,8 +57,9 @@
       {who:speaker,text:'Rends ton deck plus solide, révise les cartes du chapitre et tente une nouvelle approche.'}
     ];
     return [
-      {who:'SYSTEM',text:'TRANSMISSION EN ATTENTE'},
-      {who:speaker,text:cleanText(c.reveal)}
+      {who:'SYSTEM',text:'TRANSMISSION INTERCEPTÉE · CHOIX ENREGISTRÉ'},
+      {who:speaker,text:choice===0||choice===1?cleanText(c.response[choice]):'Un choix reste à faire.'},
+      {who:speaker,text:'Cette décision modifiera le récit. Elle ne donne aucun avantage de règles et ne valide aucune victoire.'}
     ];
   };
   function district(place){
