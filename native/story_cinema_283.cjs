@@ -136,7 +136,7 @@
         '<div class="cinema-shade"></div><div class="cinema-corner">NIGHT CITY // '+esc(name)+' <span>ACTE '+model.chapter+'</span></div>'+
         '<div class="cinema-title-wrap"><small>'+esc(model.label)+' · '+esc(name)+'</small><h2>'+esc(model.title)+'</h2></div>'+
         (art?'<div class="cinema-card-art" aria-hidden="true"><img src="'+esc(art)+'" alt="" loading="lazy" onerror="this.parentNode.style.display=\'none\'"></div>':'')+
-        '<div class="cinema-portrait" aria-hidden="true"><div class="cinema-portrait-head"></div><div class="cinema-portrait-body"></div><div class="cinema-portrait-orbit"></div></div>'+
+        '<div class="cinema-portrait" data-cinema-voice="MARA" aria-hidden="true"><div class="cinema-portrait-head"></div><div class="cinema-portrait-body"></div><div class="cinema-portrait-orbit"></div></div>'+
         '<div class="cinema-dialogue" role="group" aria-label="Dialogue narratif"><div class="cinema-speaker" id="cinemaSpeaker"></div>'+
         '<p id="cinemaLine" aria-live="off"></p><span class="cinema-cursor" aria-hidden="true">▮</span>'+
         '<div class="cinema-transmission">◈ TRANSMISSION // <span id="cinemaCounter">01 / 04</span></div></div></div>'+
@@ -149,6 +149,7 @@
         if(scene.timer)clearTimeout(scene.timer);
         const beat=model.beats[scene.step],who=VOICE[beat.who]||{name:'RÉSEAU',color:'#69e2f3'};
         speaker.textContent=who.name;speaker.style.color=who.color;
+        const avatar=app.querySelector('.cinema-portrait');if(avatar){avatar.dataset.cinemaVoice=beat.who in VOICE?beat.who:'SYSTEM';}
         counter.textContent=String(scene.step+1).padStart(2,'0')+' / '+String(model.beats.length).padStart(2,'0');
         line.textContent='';scene.visible='';scene.typing=true;
         next.textContent=scene.step===model.beats.length-1?'Continuer l’histoire →':'Suivant ›';
