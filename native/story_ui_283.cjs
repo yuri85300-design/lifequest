@@ -76,7 +76,7 @@ function create(ctx){
       const next=story.seal(chapters,read(),c.id);
       write(next);redrawAtPosition();
     };
-    const next=app.querySelector('#storyNext');if(next)next.onclick=()=>i===chapters.length-1?home():chapter(i+1);
+    const next=app.querySelector('#storyNext');if(next)next.onclick=()=>i===chapters.length-1?home():enterChapter(i+1);
   }
   function combo(i){
     const pairs=root.CollectionAdvisor.tutorials({},CARDS);
@@ -227,10 +227,14 @@ function create(ctx){
       +'<div class="sim-hint">Chaque carte dispose de son texte, de deux questions et d’une décision tactique à appliquer. Les 15 ateliers de paires complètent les six exemples de synergie détaillés. Les duels facultatifs passent par le moteur réel : aucune victoire fictive.</div>'
       +'<div class="row2"><button class="btn ghost" data-nav="academy">Quiz des règles</button>'
       +'<button class="btn ghost" data-nav="campaign">Campagne originale · 12 duels</button></div></div></div>');
-    app.querySelectorAll('[data-story-chapter]').forEach(b=>b.onclick=()=>chapter(+b.dataset.storyChapter));
-    const resumeHere=app.querySelector('#storyContinueHere');if(resumeHere)resumeHere.onclick=()=>chapter(nextIndex);
+    app.querySelectorAll('[data-story-chapter]').forEach(b=>b.onclick=()=>enterChapter(+b.dataset.storyChapter));
+    const resumeHere=app.querySelector('#storyContinueHere');if(resumeHere)resumeHere.onclick=()=>enterChapter(nextIndex);
   }
-  function resume(){const state=read();const index=chapters.findIndex((c,i)=>story.available(chapters,state,i)&&!state.complete.includes(c.id));return index<0?home():chapter(index);}
+  function enterChapter(index){
+    const c=chapters[index];if(!c||!available(index))return home();
+    return scene(index,'intro',()=>chapter(index));
+  }
+  function resume(){const state=read();const index=chapters.findIndex((c,i)=>story.available(chapters,state,i)&&!state.complete.includes(c.id));return index<0?home():enterChapter(index);}
   return {home,resume,chapter,card,scene,duel,onDuelResult,afterDuelOrHome,read,chapters};
 }
 root.StoryUI283={create};
