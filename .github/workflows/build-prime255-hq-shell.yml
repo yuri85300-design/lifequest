@@ -29,7 +29,9 @@ jobs:
       - name: Installer outils Android
         run: |
           set -euo pipefail
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          MANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)"
+          test -x "$MANAGER"
+          "$MANAGER" 'platforms;android-35' 'build-tools;35.0.0'
       - name: Compiler et verifier signature sans modifier les cartes
         env:
           PRIME_KEYSTORE_B64: ${{ secrets.PRIME_KEYSTORE_B64 }}
