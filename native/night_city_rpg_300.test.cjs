@@ -15,7 +15,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   state:()=>({rpg:NightCityRPG.read(),story:storyController().read(),totals:NightCityRPG.totals(NightCityRPG.read(),storyController().read())}),
   config:()=>NightCityRPG.contracts.map(c=>({...c,valid:!!PRESETS[c.enemy]&&!validateDeck(PRESETS[c.enemy]).length,cardValid:!!CARDS[c.card]})),
   active:()=>S.game?.s?.rpgContract||null,
-  seedMainWins:()=>{const story=storyController(),state=story.read();state.duels=story.chapters.map(c=>c.id);store.set('storyCindersV1',state);},
+  seedMainWins:()=>{const story=storyController(),state=story.read();state.duels=story.chapters.map(c=>c.id);state.choices=Object.fromEntries(story.chapters.map(c=>[c.id,0]));store.set('storyCindersV1',state);},
   settle:(id,result,route=true)=>{
    if(S.game){S.game=null;S.resolveMain=null;}
    GameArchive.clear();
