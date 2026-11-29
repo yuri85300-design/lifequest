@@ -2866,7 +2866,7 @@ function create(ctx){
   function adventureDebrief(index,phase){
     const c=chapters[index],state=read(),won=phase==='win'&&state.duels.includes(c.id),next=won&&adventureDone(state,index)&&index+1<chapters.length;
     const finale=won&&index===chapters.length-1&&adventureDone(state,index)?story.ending(chapters,{...state,complete:chapters.map(x=>x.id)}):null;
-    mount('<div class="screen story-film-screen">'+topbar('Rapport de mission','story')+'<div class="scroll pad story-scroll"><section class="story-film-panel">'+scenePicture(c,won?'win':'loss')+'<div class="story-film-copy"><small>CHAPITRE '+(index+1)+' · '+esc(c.place)+'</small><h2>'+(won?'MISSION ACCOMPLIE':'MISSION NON ACCOMPLIE')+'</h2><p>'+(won?'Victoire réellement enregistrée par le moteur 7 Gigs.':'Aucune victoire accordée. Prépare ton deck et tente à nouveau le contrat.')+'</p><p>'+esc(won?c.reveal:'La mission reste disponible.')+'</p>'+(finale?'<h3>'+esc(finale.title)+'</h3><p>'+esc(finale.text)+'</p><p>'+esc(finale.ally)+'</p><p>'+esc(finale.city)+'</p>':'')+'<button class="btn primary" id="storyAdventureContinue">'+(next?'Chapitre suivant →':won?'Retour à la campagne':'Réessayer le duel')+'</button><button class="btn ghost" id="storyAdventureStudy">Étudier les dix cartes et les synergies</button></div></section></div></div>');
+    mount('<div class="screen story-film-screen">'+topbar('Rapport de mission','story')+'<div class="scroll pad story-scroll"><section class="story-film-panel">'+scenePicture(c,won?'win':'loss')+'<div class="story-film-copy"><small>CHAPITRE '+(index+1)+' · '+esc(c.place)+'</small><h2>'+(won?'MISSION ACCOMPLIE':'MISSION NON ACCOMPLIE')+'</h2><p>'+(won?'Victoire réellement enregistrée par le moteur 7 Gigs.':'Aucune victoire accordée. Prépare ton deck et tente à nouveau le contrat.')+'</p><p>'+esc(won?c.reveal:'La mission reste disponible.')+'</p>'+(won?'<p class="city-reward">Récompense de mission unique : '+(600+100*index)+' €$ RPG · 250 XP · 2 cartes souvenirs.</p>':'')+(finale?'<h3>'+esc(finale.title)+'</h3><p>'+esc(finale.text)+'</p><p>'+esc(finale.ally)+'</p><p>'+esc(finale.city)+'</p>':'')+'<button class="btn primary" id="storyAdventureContinue">'+(next?'Chapitre suivant →':won?'Retour à la campagne':'Réessayer le duel')+'</button><button class="btn ghost" id="storyAdventureStudy">Étudier les dix cartes et les synergies</button></div></section></div></div>');
     app.querySelector('#storyAdventureContinue').onclick=()=>next?enterChapter(index+1):won?home():duel(index);app.querySelector('#storyAdventureStudy').onclick=()=>chapter(index);
   }
   function home(){
@@ -8243,7 +8243,7 @@ function cityScreen(tab='map'){
  }else if(tab==='inventory'){
   body='<h2>Ripperdoc & inventaire</h2><p>Les crédits et implants sont propres au RPG. Ils ne modifient jamais les Eddies, les coûts ou les règles des duels.</p><div class="city-grid">'+NightCityRPG.shop.map(i=>{
    const owned=x.owned.includes(i.id);return '<article class="city-tile">'+picture(CARDS[i.art]?cardArt(i.art):art(4),i.title,'city-item-art')+'<div><h3>'+esc(i.title)+'</h3><p>Cyberware de collection narrative.</p><b>'+i.cost+' €$ narratifs</b>'+btn(owned?(x.equipped===i.id?'Retirer':'Équiper'):'Acheter',owned?'data-city-equip':'data-city-buy',i.id,!owned&&t.balance<i.cost)+'</div></article>';
-  }).join('')+'</div><h3>Cartes souvenirs des contrats</h3><div class="city-card-grid">'+NightCityRPG.contracts.filter(c=>x.won.includes(c.id)&&CARDS[c.card]).map(c=>'<button class="city-reward-card" data-city-card="'+esc(c.card)+'">'+picture(cardArt(c.card),CARDS[c.card].name,'city-item-art')+'<span>'+esc(CARDS[c.card].name)+'</span></button>').join('')+'</div><p>Les souvenirs sont des récompenses de collection RPG. Les cartes du simulateur restent toutes accessibles.</p>';
+  }).join('')+'</div><h3>Cartes souvenirs des contrats</h3><div class="city-card-grid">'+[...new Set(story.chapters.filter(c=>state.duels.includes(c.id)).flatMap(c=>c.cards.slice(0,2)).concat(NightCityRPG.contracts.filter(c=>x.won.includes(c.id)).map(c=>c.card)))].filter(id=>CARDS[id]).map(id=>'<button class="city-reward-card" data-city-card="'+esc(id)+'">'+picture(cardArt(id),CARDS[id].name,'city-item-art')+'<span>'+esc(CARDS[id].name)+'</span></button>').join('')+'</div><p>Les souvenirs sont des récompenses de collection RPG. Les cartes du simulateur restent toutes accessibles.</p>';
  }else{
   body='<h2>Dossier mercenaire</h2><p>Niveau '+t.level+' · '+t.xp+' XP · '+t.main+'/15 missions principales · '+t.side+'/6 contrats secondaires.</p><h3>Réputation</h3>'+NightCityRPG.reputation(x,state).map(r=>'<div class="city-rep"><b>'+esc(r.name)+'</b><progress max="100" value="'+r.score+'"></progress><span>'+r.score+'/100</span></div>').join('')+'<h3>Cyberware équipé</h3><p>'+esc(NightCityRPG.shop.find(i=>i.id===x.equipped)?.title||'Aucun')+'</p><button class="btn ghost" id="citySound">Ambiance sonore : '+(x.sound?'active':'coupée')+'</button><button class="btn ghost" id="cityExport">Exporter le dossier RPG</button>';
  }
@@ -8265,14 +8265,15 @@ function cityChime(){
 }
 function cityContract(id,phase='brief'){
  const c=NightCityRPG.lookup(id),story=storyController(),state=story.read(),x=NightCityRPG.read();if(!NightCityRPG.canAccess(c,state))return cityScreen('contracts');
- const won=x.won.includes(id),slot=won?'win':phase==='loss'?'loss':phase==='launch'?'pre_duel':phase==='accept'?'choice_a':phase==='decline'?'choice_b':'decision';
+ const won=x.won.includes(id),slot=won?'win':phase==='loss'?'loss':phase==='launch'?'pre_duel':phase==='investigate'?'event':phase==='accept'?'choice_a':phase==='decline'?'choice_b':'decision';
  const src=window.StoryCinema283.frameArt(story.chapters[c.chapter].id,slot),portrait=c.portrait&&cardArt(c.portrait);
- const text=won?c.win:phase==='loss'?'Le contrat reste ouvert. Reviens avec une stratégie plus solide.':phase==='accept'?c.accept:phase==='decline'?c.decline:phase==='launch'?'Le contact adverse est prêt. Le duel suit exclusivement les règles du TCG.':c.brief;
- const buttons=won?'<button class="btn primary" id="cityContractBack">Retour aux contrats</button>':phase==='launch'?'<button class="btn primary" id="cityFight">Lancer le duel</button><button class="btn ghost" id="cityContractBack">Plus tard</button>':phase==='decline'?'<button class="btn primary" id="cityContractBack">Retour aux contrats</button>':(x.accepted.includes(id)?'<button class="btn primary" id="cityContractPrepare">Préparer le duel</button>':'<button class="btn primary" id="cityAccept">Accepter le contrat</button>')+'<button class="btn ghost" id="cityDecline">Refuser / reporter</button><button class="btn ghost" id="cityContractBack">Retour</button>';
+ const text=won?c.win:phase==='loss'?'Le contrat reste ouvert. Reviens avec une stratégie plus solide.':phase==='accept'?c.accept:phase==='decline'?c.decline:phase==='investigate'?'Tu inspectes le secteur. Le réseau adverse a laissé une trace exploitable. '+(x.equipped?'Cyberware actif : '+NightCityRPG.shop.find(i=>i.id===x.equipped).title+'.':'') :phase==='launch'?'Le contact adverse est prêt. Le duel suit exclusivement les règles du TCG.':c.brief;
+ const buttons=won?'<button class="btn primary" id="cityContractBack">Retour aux contrats</button>':phase==='launch'?'<button class="btn primary" id="cityFight">Lancer le duel</button><button class="btn ghost" id="cityContractBack">Plus tard</button>':phase==='decline'?'<button class="btn primary" id="cityContractBack">Retour aux contrats</button>':(x.accepted.includes(id)?(phase==='investigate'?'<button class="btn primary" id="cityContractPrepare">Préparer le duel</button>':'<button class="btn primary" id="cityInvestigate">Inspecter les lieux</button>'):'<button class="btn primary" id="cityAccept">Accepter le contrat</button>')+'<button class="btn ghost" id="cityDecline">Refuser / reporter</button><button class="btn ghost" id="cityContractBack">Retour</button>';
  mount('<div class="screen city-screen">'+topbar(c.title,'city')+'<div class="scroll pad city-scroll"><section class="city-dialogue">'+(src?'<img class="city-picture" src="'+esc(src)+'" alt="'+esc(c.place)+'">':window.StoryCinema283.svgCity(c.place,c.chapter))+'<div class="city-dialogue-copy">'+(portrait?'<img class="city-portrait" src="'+esc(portrait)+'" alt="'+esc(c.npc)+'">':'')+'<small>'+esc(c.place)+'</small><h2>'+esc(c.npc)+'</h2><p>'+esc(text)+'</p><p class="city-reward">'+(won?'RÉCOMPENSE OBTENUE : ':'CONTRAT : ')+c.credits+' €$ RPG · '+c.xp+' XP</p>'+buttons+'</div></section></div></div>');
  cityChime();
  app.querySelector('#cityAccept')?.addEventListener('click',()=>{if(NightCityRPG.decide(id,true,state))cityContract(id,'accept');});
  app.querySelector('#cityDecline')?.addEventListener('click',()=>{if(NightCityRPG.decide(id,false,state))cityContract(id,'decline');});
+ app.querySelector('#cityInvestigate')?.addEventListener('click',()=>cityContract(id,'investigate'));
  app.querySelector('#cityContractPrepare')?.addEventListener('click',()=>cityContract(id,'launch'));
  app.querySelector('#cityContractBack')?.addEventListener('click',()=>cityScreen('contracts'));
  app.querySelector('#cityFight')?.addEventListener('click',()=>{
@@ -9104,7 +9105,7 @@ function showDuelFailure(err, game) {
   ov.className = 'duel-failure';
   ov.innerHTML = `<div class="duel-failure-panel"><h2>Duel interrompu</h2><p>Le moteur a rencontré un problème. Vos decks et votre mémoire d'apprentissage n'ont pas été effacés.</p><code>${esc(message)}</code><div class="duel-failure-actions"><button class="btn primary" id="relaunchDuel">Relancer le duel</button><button class="btn ghost" id="failureHome">Accueil</button><button class="btn ghost" id="failureReport">Diagnostic</button></div></div>`;
   app.appendChild(ov);
-  ov.querySelector('#relaunchDuel').onclick=()=>{S.game=null;S.duelLearner=null;ov.remove();startGame();};
+  ov.querySelector('#relaunchDuel').onclick=()=>{S.game=null;S.duelLearner=null;ov.remove();startGame(false,game?.s?.rpgContract||null);};
   ov.querySelector('#failureHome').onclick=()=>{S.game=null;S.duelLearner=null;ov.remove();homeScreen();};
   ov.querySelector('#failureReport').onclick=()=>{
     if(exportJsonBridge('7gigs-diagnostic.json',JSON.stringify(diagnostics,null,2)))return;const blob=new Blob([JSON.stringify(diagnostics,null,2)],{type:'application/json'});
@@ -9238,11 +9239,11 @@ async function startGame(resume=false,rpgContract=null) {
   }
   if (S.game !== g) return;
   ActionLedger.finish(g,res);
+  if(g.s.rpgContract)NightCityRPG.record(g.s.rpgContract,res,storyController().read());
   GameArchive.finish(g.s,res);
   // One completed, real duel is recorded exactly once; never promote an incomplete simulation.
   CareerStats.record(res,allDecks()[S.myDeck]?.name||S.myDeck,S.campaignRun||(S.storyRun?'Signal · '+S.storyRun:null));
   if(S.storyRun)storyController().onDuelResult(S.storyRun,res);
-  if(g.s.rpgContract)NightCityRPG.record(g.s.rpgContract,res,storyController().read());
   setTimeout(async()=>{if(S.game!==g||g.s.phase!=='over')return;S.forgeCancel=false;await JournalEvolution.run();if(!S.campaignRun&&S.game===g&&g.s.phase==='over')await NightmareAuto.afterDuel(mine,allDecks()[S.myDeck]?.name||'votre deck');},1500);
   if(S.campaignRun)CampaignProgress.finish(S.campaignRun,res);
   if(session){
