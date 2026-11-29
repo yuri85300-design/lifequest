@@ -1,0 +1,145 @@
+name: PRIME 3.0 - APK de test Android isolé
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-prime300-device-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Récupérer le candidat exact déjà audité
+        uses: actions/download-artifact@v4
+        with:
+          name: prime300-candidate-evidence
+          path: /tmp/prime300-audit
+          run-id: 46323692132
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Vérifier archive candidate et son manifeste
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,hashlib,zipfile
+          p=pathlib.Path('/tmp/prime300-audit')
+          z=next(p.rglob('prime-content-v3.0.0.zip'))
+          m=json.loads(next(p.rglob('latest.json')).read_text())
+          assert m['version']=='3.0.0' and m['version_code']==30000
+          assert hashlib.sha256(z.read_bytes()).hexdigest()==m['sha256']
+          with zipfile.ZipFile(z) as f:
+              assert sorted(f.namelist())==['ai-worker.js','index.html']
+              assert f.testzip() is None
+              f.extractall('/tmp/prime300-runtime')
+          print('EXACT_AUDITED_RUNTIME=PASS')
+          PY
+      - name: Recuperer APK original et verifier son empreinte
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/hq-shell
+          gh release download prime-v2.5.4 --pattern '7Gigs-PRIME-2.5.4.apk' --dir /tmp/hq-shell
+          echo '811085ce23b0af204caadd0614019575161c9678e51228337a3e90a23cfdca39  /tmp/hq-shell/7Gigs-PRIME-2.5.4.apk' | sha256sum -c -
+      - name: Installer outils Android
+        run: |
+          set -euo pipefail
+          MANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)"
+          test -x "$MANAGER"
+          "$MANAGER" 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Compiler et verifier signature sans modifier les cartes
+        env:
+          PRIME_KEYSTORE_B64: ${{ secrets.PRIME_KEYSTORE_B64 }}
+          PRIME_KEYSTORE_PASS: ${{ secrets.PRIME_KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          D=/tmp/hq-shell
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir -p "$D/classes" "$D/dex"
+          # The candidate uses a separate Android sandbox, not the stable app.
+          sed 's/BASE_CONTENT_CODE = 25004/BASE_CONTENT_CODE = 30000/' native/PrimeUpdater255Activity.java > "$D/PrimeUpdater255Activity.java"
+          javac -encoding UTF-8 -source 8 -target 8 -cp "$JAR" -d "$D/classes" "$D/PrimeUpdater255Activity.java"
+          (cd "$D/classes" && jar cf "$D/classes.jar" .)
+          "$BT/d8" --lib "$JAR" --min-api 26 --output "$D/dex" "$D/classes.jar"
+          cat > "$D/AndroidManifest.xml" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.septgigs.neonarena.prime300test" android:versionCode="30000" android:versionName="3.0.0-test">
+            <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="7 Gigs PRIME 3.0 TEST" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar">
+              <activity android:name="dev.septgigs.neonarena.prime.PrimeUpdater255Activity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          "$BT/aapt2" link -I "$JAR" --manifest "$D/AndroidManifest.xml" --min-sdk-version 26 --target-sdk-version 35 -o "$D/base.apk"
+          python3 - <<'PY'
+          from zipfile import ZipFile, ZIP_DEFLATED
+          from pathlib import Path
+          d=Path('/tmp/hq-shell')
+          with ZipFile(d/'7Gigs-PRIME-2.5.4.apk') as old, ZipFile(d/'base.apk') as base, ZipFile(d/'unsigned.apk','w',compression=ZIP_DEFLATED) as out:
+              for i in base.infolist():out.writestr(i,base.read(i.filename))
+              out.write(d/'dex/classes.dex','classes.dex')
+              assets=[n for n in old.namelist() if n.startswith('assets/') and not n.endswith('/')]
+              assert len([n for n in assets if n.startswith('assets/www/images_vf/')])==150
+              for n in assets:
+                  if n not in ('assets/www/index.html','assets/www/ai-worker.js'):out.writestr(n,old.read(n))
+              for n in ('index.html','ai-worker.js'):out.write(Path('/tmp/prime300-runtime')/n,'assets/www/'+n)
+          with ZipFile(d/'7Gigs-PRIME-2.5.4.apk') as old, ZipFile(d/'unsigned.apk') as new:
+              names=[n for n in old.namelist() if n.startswith('assets/') and not n.endswith('/')]
+              assert all(old.read(n)==new.read(n) for n in names if n not in ('assets/www/index.html','assets/www/ai-worker.js'))
+              assert all(new.read('assets/www/'+n)==(Path('/tmp/prime300-runtime')/n).read_bytes() for n in ('index.html','ai-worker.js'))
+          print('Original APK assets byte-identical: PASS')
+          PY
+          if [ -z "${PRIME_KEYSTORE_B64:-}" ] || [ -z "${PRIME_KEYSTORE_PASS:-}" ]; then
+            echo '::error::Persistent original signing key unavailable. Do not reinstall or delete existing app.'
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$PRIME_KEYSTORE_B64" | base64 -d > "$D/key.jks"
+          trap 'rm -f "$D/key.jks"' EXIT
+          "$BT/zipalign" -f -p 4 "$D/unsigned.apk" "$D/aligned.apk"
+          "$BT/apksigner" sign --ks "$D/key.jks" --ks-key-alias septgigs --ks-pass "pass:$PRIME_KEYSTORE_PASS" --key-pass "pass:$PRIME_KEYSTORE_PASS" --out "$D/7Gigs-PRIME-3.0-TEST.apk" "$D/aligned.apk"
+          "$BT/apksigner" verify --verbose "$D/7Gigs-PRIME-3.0-TEST.apk"
+          old_cert=$("$BT/apksigner" verify --print-certs "$D/7Gigs-PRIME-2.5.4.apk" | grep 'Signer #1 certificate SHA-256 digest:')
+          new_cert=$("$BT/apksigner" verify --print-certs "$D/7Gigs-PRIME-3.0-TEST.apk" | grep 'Signer #1 certificate SHA-256 digest:')
+          test "$old_cert" = "$new_cert"
+          "$BT/aapt" dump badging "$D/7Gigs-PRIME-3.0-TEST.apk" | head -5
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import Path
+          d=Path('/tmp/hq-shell')
+          with ZipFile(d/'7Gigs-PRIME-2.5.4.apk') as old, ZipFile(d/'7Gigs-PRIME-3.0-TEST.apk') as new:
+              names=[n for n in old.namelist() if n.startswith('assets/') and not n.endswith('/')]
+              assert all(old.read(n)==new.read(n) for n in names if n not in ('assets/www/index.html','assets/www/ai-worker.js'))
+              assert all(new.read('assets/www/'+n)==(Path('/tmp/prime300-runtime')/n).read_bytes() for n in ('index.html','ai-worker.js'))
+              assert new.testzip() is None
+          print('SIGNED CARD ASSETS UNCHANGED; SAME CERTIFICATE')
+          PY
+      - name: Confirmer isolation du package et empreinte
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging /tmp/hq-shell/7Gigs-PRIME-3.0-TEST.apk | grep -F "package: name='dev.septgigs.neonarena.prime300test'"
+          cd /tmp/hq-shell
+          sha256sum 7Gigs-PRIME-3.0-TEST.apk > SHA256SUMS.txt
+      - name: Conserver APK candidat signe
+        uses: actions/upload-artifact@v4
+        with:
+          name: PRIME-300-ANDROID-TEST
+          path: |
+            /tmp/hq-shell/7Gigs-PRIME-3.0-TEST.apk
+            /tmp/hq-shell/SHA256SUMS.txt
+          if-no-files-found: error
