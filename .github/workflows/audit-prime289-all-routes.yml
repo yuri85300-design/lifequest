@@ -1,0 +1,43 @@
+name: PRIME - Audit indépendant des 15 chapitres illustrés
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/audit-prime289-all-routes.yml'
+      - 'native/story_adventure_all_routes.test.cjs'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Télécharger et vérifier exactement le contenu publié 2.8.9
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/prime-release
+          curl --fail --location --retry 4 'https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.8.9/prime-content-v2.8.9.zip' -o /tmp/prime-release.zip
+          echo 'eaea2251c1a888ef864f16bfdc254a2e4ce48a659195d247c784ef7804fa12fd  /tmp/prime-release.zip' | sha256sum -c -
+          unzip -t /tmp/prime-release.zip
+          unzip -q /tmp/prime-release.zip -d /tmp/prime-release
+      - name: Installer le navigateur de test
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Auditer les 30 parcours de chapitre, 150 images et deux fins
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check native/story_adventure_all_routes.test.cjs
+          node native/story_adventure_all_routes.test.cjs /tmp/prime-release updates/story-hq | tee /tmp/all-routes.jsonl
+          grep -Fq '"status":"PASS"' /tmp/all-routes.jsonl
+      - name: Conserver les preuves
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prime289-all-routes-audit
+          path: /tmp/all-routes.jsonl
+          if-no-files-found: warn
