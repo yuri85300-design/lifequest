@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 28004,
-  "version": "2.8.4",
+  "version_code": 28005,
+  "version": "2.8.5",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.8.4/prime-content-v2.8.4.zip",
-  "sha256": "57b40bb68048ae18ff7588123f087976919fedca965089b15640fdaafd203254",
-  "notes": "Cinématiques de 15 chapitres, dialogues défilants, illustrations SVG, sons optionnels, transitions avant/après les duels. Sauvegardes conservées."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.8.5/prime-content-v2.8.5.zip",
+  "sha256": "a96ca8f6d0c31975dd0fd6b7ff9793aad05e0d628ba8411413c08dd69d5669b9",
+  "notes": "Import local du pack de campagne hors connexion. Illustrations et moteur des cartes inchangés. Pack personnel séparé."
 }
