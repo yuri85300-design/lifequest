@@ -1,0 +1,123 @@
+name: PRIME 2.9.0 - Promotion stable de RC1
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/promote-prime290-stable.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: prime290-stable-promotion
+  cancel-in-progress: false
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RC_TAG: prime-content-v2.9.0-rc1
+      STABLE_TAG: prime-content-v2.9.0
+      EXPECTED_SHA: 3b79cd1551c71944e2bafd09d26b35a68a559609d545d21b9613b43ea6c2959d
+      RC_COMMIT: da94925071cc4feae2be5b490e863970bb287e0c
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier les preuves RC1 et télécharger exactement ses fichiers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/prime290-stable
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/46303613386 > /tmp/prime290-stable/audit.json
+          gh api repos/$GITHUB_REPOSITORY/releases/tags/$RC_TAG > /tmp/prime290-stable/rc-release.json
+          gh release download "$RC_TAG" --pattern 'prime-content-v2.9.0-rc1.zip' --pattern 'candidate.json' --pattern 'SHA256SUMS.txt' --dir /tmp/prime290-stable
+          cd /tmp/prime290-stable
+          echo "$EXPECTED_SHA  prime-content-v2.9.0-rc1.zip" | sha256sum -c -
+          sha256sum -c SHA256SUMS.txt
+          python3 - <<'PY'
+          import json,os,zipfile
+          from pathlib import Path
+          audit=json.loads(Path('audit.json').read_text())
+          release=json.loads(Path('rc-release.json').read_text())
+          candidate=json.loads(Path('candidate.json').read_text())
+          assert audit['conclusion']=='success' and audit['head_sha']==os.environ['RC_COMMIT']
+          assert release['prerelease'] and not release['draft']
+          assert candidate['source_commit']==os.environ['RC_COMMIT']
+          assert candidate['channel']=='candidate' and candidate['content_version']=='2.9.0'
+          assert candidate['version_code']==29000 and candidate['sha256']==os.environ['EXPECTED_SHA']
+          assert any(a['name']=='prime-content-v2.9.0-rc1.zip' and a['state']=='uploaded' and a['digest']=='sha256:'+os.environ['EXPECTED_SHA'] for a in release['assets'])
+          with zipfile.ZipFile('prime-content-v2.9.0-rc1.zip') as z:
+              assert sorted(z.namelist())==['ai-worker.js','index.html']
+              assert z.testzip() is None
+              sizes=[x.file_size for x in z.infolist()]
+              assert max(sizes)<=2600000 and sum(sizes)<=5000000
+              html=z.read('index.html').decode('utf-8')
+              assert 'PRIME 2.9.0' in html and 'storyDecisionJournal' in html
+              assert '__primeAdventureAudit' not in html
+          print('EXACT_TESTED_RC1=PASS')
+          PY
+          cp prime-content-v2.9.0-rc1.zip prime-content-v2.9.0.zip
+          cmp prime-content-v2.9.0-rc1.zip prime-content-v2.9.0.zip
+      - name: Vérifier le garde OTA et construire le manifeste stable
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 native/audit_ota_guard.py
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          root=Path('/tmp/prime290-stable')
+          desired={'schema':1,'version_code':29000,'version':'2.9.0','min_shell':25004,
+                   'url':'https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.0/prime-content-v2.9.0.zip',
+                   'sha256':os.environ['EXPECTED_SHA'],
+                   'notes':'Conséquences narratives persistantes : 30 choix, dialogues et journal des décisions. Moteur, sauvegardes et illustrations VF conservés.'}
+          (root/'latest.json').write_text(json.dumps(desired,ensure_ascii=False,indent=2)+'\n')
+          (root/'SHA256SUMS-stable.txt').write_text(os.environ['EXPECTED_SHA']+'  prime-content-v2.9.0.zip\n')
+          PY
+      - name: Publier la version stable sans remplacer une archive existante
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$STABLE_TAG" >/dev/null 2>&1; then
+            echo "Version déjà présente : vérification de son empreinte, sans écrasement."
+          else
+            gh release create "$STABLE_TAG" \
+              /tmp/prime290-stable/prime-content-v2.9.0.zip \
+              /tmp/prime290-stable/SHA256SUMS-stable.txt \
+              --target "$RC_COMMIT" --latest \
+              --title 'PRIME 2.9.0 - Version stable' \
+              --notes 'Promotion à l’identique de RC1 après réussite de tous ses audits. Mise à jour OTA sans APK ; progression et illustrations françaises conservées.'
+          fi
+          gh api repos/$GITHUB_REPOSITORY/releases/tags/$STABLE_TAG > /tmp/prime290-stable/stable-release.json
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          r=json.loads(Path('/tmp/prime290-stable/stable-release.json').read_text())
+          assert not r['draft'] and not r['prerelease']
+          a=[a for a in r['assets'] if a['name']=='prime-content-v2.9.0.zip']
+          assert len(a)==1 and a[0]['state']=='uploaded' and a[0]['digest']=='sha256:'+os.environ['EXPECTED_SHA']
+          PY
+          curl --fail --location --retry 4 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/$STABLE_TAG/prime-content-v2.9.0.zip" -o /tmp/prime290-stable/downloaded.zip
+          cmp /tmp/prime290-stable/downloaded.zip /tmp/prime290-stable/prime-content-v2.9.0.zip
+      - name: Activer le canal OTA stable monotone
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 native/ota_manifest_guard.py --manifest /tmp/prime290-stable/latest.json
+          gh api repos/$GITHUB_REPOSITORY/contents/updates/latest.json --jq .content | base64 -d > /tmp/prime290-stable/active.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path('/tmp/prime290-stable')
+          actual=json.loads((root/'active.json').read_text())
+          desired=json.loads((root/'latest.json').read_text())
+          assert actual==desired or actual['version_code']>desired['version_code']
+          print('OTA_ACTIVE_VERSION='+actual['version'])
+          PY
+      - name: Archiver les preuves
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prime290-stable-promotion
+          path: /tmp/prime290-stable/
+          if-no-files-found: warn
