@@ -13,6 +13,8 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
  assert.equal(runtime.split(anchor).length,2,'Unique UI closure audit anchor');
  const fixture=String.raw`Object.defineProperty(window,'__primeAdventureAudit',{value:Object.freeze({
   cardArt:id=>cardArt(id),
+  mentor:()=>typeof CampaignMentor==='undefined'?null:CampaignMentor.lessons,
+  evidence:(id,rows,result,truncated)=>CampaignMentor.evidence(id,rows,result,truncated),
   read:()=>storyController().read(),
   result:(index,result,route)=>{
    if(S.game){S.game=null;S.resolveMain=null;}
@@ -53,6 +55,19 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await ctx.setOffline(true);
   const itinerary=await page.evaluate(()=>window.StoryCampaign.build(window.CARDS).map(c=>({id:c.id,cards:c.cards})));
   assert.equal(itinerary.length,15);
+  const mentors=await page.evaluate(()=>window.__primeAdventureAudit.mentor());
+  if(runtime.includes('const CampaignMentor=')){
+   assert.equal(mentors.length,15);
+   assert.deepEqual(mentors.map(l=>l.id),itinerary.map(c=>c.id));
+   assert.equal(new Set(mentors.map(l=>l.hook)).size,15);
+   const proof=await page.evaluate(()=>{
+    const f=window.__primeAdventureAudit.evidence,rows=[{actor:0,kind:'sell'},{actor:1,kind:'sell'},{actor:0,kind:'payment',accepted:false},{actor:0,kind:'payment',accepted:true}];
+    return [f('signal',rows,{winner:0},true),f('eddies',rows,{winner:1}),f('signal',rows,{winner:0,status:'incomplete'}),f('signal',[],{winner:0})];
+   });
+   assert.deepEqual(proof[0],{id:'signal',winner:0,count:1,rows:4,truncated:true});
+   assert.equal(proof[1].count,1);
+   assert.equal(proof[2],null);assert.equal(proof[3],null);
+  }
   const seen=new Set(),report=[];
   async function frame(slot,index){
    const img=page.locator('[data-story-frame="'+slot+'"]');
@@ -117,11 +132,17 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
     await page.locator('[data-narrative-choice="'+choice+'"]').click();
     assert.equal((await state()).choices[c.id],choice);
     await frame(choice?'choice_b':'choice_a',index);
+    if(mentors)assert((await page.locator('#cinemaLine').innerText()).includes(mentors[index].tip),'Missing mentor briefing');
     await frame('pre_duel',index);
     await page.locator('.board').waitFor({timeout:30000});
     assert.equal((await state()).duels.length,index,'Starting cannot award a victory');
     await result(index,{winner:1,reason:'UI routing fixture: defeat'});
     await frame('loss',index);
+    if(mentors){
+     assert.equal(await page.locator('.mentor-report').count(),1);
+     assert.equal(await page.locator('.mentor-hook').count(),0);
+     assert.equal(await page.locator('[data-mentor-evidence]').count(),0,'Injected outcome must not create duel evidence');
+    }
     assert.match(await page.locator('#storyAdventureContinue').innerText(),/Réessayer/);
     assert.equal((await state()).duels.length,index);
     await page.locator('#storyAdventureContinue').click();
@@ -131,6 +152,10 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
     assert.equal((await state()).duels.length,index);
     await result(index,{winner:0,reason:'UI routing fixture: seven gigs'});
     await frame('win',index);
+    if(mentors){
+     assert((await page.locator('.mentor-hook').innerText()).includes(mentors[index].hook));
+     assert.equal(await page.locator('[data-mentor-evidence]').count(),0,'Fixture win is not real evidence');
+    }
     const progress=await state();
     assert.deepEqual(progress.duels,itinerary.slice(0,index+1).map(x=>x.id));
     assert.equal(progress.complete.length,0,'Adventure victories do not certify mastery');
