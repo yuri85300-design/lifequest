@@ -8257,7 +8257,8 @@ function cityScreen(tab='map'){
  app.querySelectorAll('[data-city-card]').forEach(b=>b.onclick=()=>showCard(b.dataset.cityCard));
  app.querySelector('#citySound')?.addEventListener('click',()=>{NightCityRPG.sound();if(NightCityRPG.read().sound)cityChime();cityScreen('profile');});
  app.querySelector('#cityExport')?.addEventListener('click',()=>downloadPrimeJson('night-city-rpg.json',{rpg:x,story:state,totals:t}));
- if(window.Native7Gigs&&!window.StoryCinema283.isHQ())window.StoryCinema283.ensureHQ().then(ok=>{if(ok&&app.querySelector('.city-screen'))cityScreen(tab);});
+ const view=app.querySelector('.city-screen');
+ if(window.Native7Gigs&&!window.StoryCinema283.isHQ())window.StoryCinema283.ensureHQ().then(ok=>{if(ok&&view?.isConnected)cityScreen(tab);});
 }
 function cityChime(){
  if(!NightCityRPG.read().sound)return;
@@ -8317,8 +8318,8 @@ function homeScreen() {
           <p class="hub-desc">Une mémoire volée. Une ville sous surveillance. Une IA qui écrit ton destin. Entre dans une aventure où chaque carte compte et chaque décision a un prix.</p>
           <div class="hub-story-tags" aria-label="Contenu de la campagne"><span>15 CHAPITRES</span><span>150 CARTES</span><span>CHOIX MULTIPLES</span><span>DUELS RÉELS</span></div>
           <div class="hub-hero-actions">
-            <button type="button" class="hub-hero-cta" data-nav="city" id="cityLaunch">ENTRER DANS NIGHT CITY <span class="hub-arrow" aria-hidden="true">›</span></button>
-            <button type="button" class="hub-story-secondary" id="storyLaunch" data-nav="story">${done?'EXPLORER LA CAMPAGNE':'DÉCOUVRIR L’HISTOIRE'} <span class="hub-arrow" aria-hidden="true">›</span></button>
+            <button type="button" class="hub-hero-cta" id="storyLaunch" data-nav="story">${done?'EXPLORER LA CAMPAGNE':'DÉCOUVRIR L’HISTOIRE'} <span class="hub-arrow" aria-hidden="true">›</span></button>
+            <button type="button" class="hub-story-secondary" data-nav="city" id="cityLaunch">✦ ENTRER DANS NIGHT CITY · RPG</button>
             ${nextButton}
             <button type="button" class="hub-story-secondary" id="storyIndex">Index des chapitres</button>
           </div>
