@@ -15,6 +15,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   state:()=>({rpg:NightCityRPG.read(),story:storyController().read(),totals:NightCityRPG.totals(NightCityRPG.read(),storyController().read())}),
   config:()=>NightCityRPG.contracts.map(c=>({...c,valid:!!PRESETS[c.enemy]&&!validateDeck(PRESETS[c.enemy]).length,cardValid:!!CARDS[c.card]})),
   active:()=>S.game?.s?.rpgContract||null,
+  ambience:()=>CityAmbience.active(),
   route:(id,choice)=>NightCityRPG.route(id,choice,storyController().read()),
   branches:()=>JSON.parse(JSON.stringify(CITY_BRANCHES)),
   inspectRoutes:id=>[0,1].map(choice=>NightCityRPG.outcome(id,{routes:{[id]:choice}})),
@@ -124,6 +125,19 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   assert.equal(await page.locator('[data-city-contract]:not([disabled])').count(),1);
   await page.locator('[data-city-contract="jackie"]').click();await image();
   assert.equal(await page.locator('.city-dialogue>.city-picture').getAttribute('data-city-art'),'jackie-brief');
+  assert.equal(await page.locator('.city-scene-progress [aria-current="step"]').innerText(),'01\nContact');
+  await page.locator('#cityArtView').click();
+  assert.equal(await page.locator('.city-dialogue.art-focus').count(),1);
+  assert.equal(await page.locator('#cityArtView').getAttribute('aria-pressed'),'true');
+  await image();
+  await page.locator('#cityArtView').click();
+  assert.equal(await page.locator('.city-dialogue.art-focus').count(),0);
+  await page.locator('#citySceneSound').click();
+  assert.equal((await state()).rpg.sound,true);
+  await page.waitForFunction(()=>window.__primeRpgAudit.ambience()?.id==='jackie');
+  await page.locator('#citySceneSound').click();
+  assert.equal((await state()).rpg.sound,false);
+  assert.equal(await page.evaluate(()=>window.__primeRpgAudit.ambience()),null);
   await page.locator('#cityDecline').click();await image();
   assert.deepEqual((await state()).rpg.declined,['jackie']);
   assert.equal((await state()).totals.balance,0);
@@ -164,6 +178,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    assert.equal(await page.locator('.city-dialogue-text').innerText(),branches[c.id].options[decision].reaction);
    assert.equal(await page.evaluate(({id,choice})=>window.__primeRpgAudit.route(id,choice),{id:c.id,choice:1-decision}),false);
    await page.locator('#cityContractPrepare').click();await image();
+   assert.match(await page.locator('.city-scene-progress [aria-current="step"]').innerText(),/Duel/);
    await page.locator('#cityFight').click();
    await page.locator('.board').waitFor({timeout:30000});
    await page.waitForFunction(id=>window.__primeRpgAudit.active()===id,c.id);
@@ -175,6 +190,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    const before=await state();
    assert.equal(await settle(c.id,{winner:0,reason:'routing fixture: victory'}),true);await image();
    assert.equal(await page.locator('.city-reward-panel.success').count(),1);
+   assert.match(await page.locator('.city-scene-progress [aria-current="step"]').innerText(),/Rapport/);
    assert((await page.locator('.city-dialogue-text').innerText()).includes(branches[c.id].options[decision].outcome));
    assert.equal((await state()).rpg.routes[c.id],decision);
    assert.deepEqual(await page.locator('.city-reward-grid strong').allTextContents(),['+'+c.credits+' €$','+'+c.xp+' XP','+1']);
@@ -199,7 +215,11 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   assert.equal(await page.locator('.city-rep').count(),5);
   assert.equal(await page.locator('.city-branch-journal details').count(),6);
   await page.locator('#citySound').click();
+  await page.waitForFunction(()=>window.__primeRpgAudit.ambience()?.id==='city');
   const persisted=await state();
+  assert.equal(persisted.rpg.sound,true);
+  await page.locator('.topbar [data-nav="home"]').click();
+  assert.equal(await page.evaluate(()=>window.__primeRpgAudit.ambience()),null,'Ambience stops when leaving RPG');
   await ctx.setOffline(false);await page.reload();
   await page.locator('[data-hq-status]').filter({hasText:'150/150'}).waitFor({timeout:30000});
   await ctx.setOffline(true);await page.setViewportSize({width:390,height:844});
@@ -215,7 +235,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('[data-city-equip="kiroshi"]').click();
   assert.equal((await state()).rpg.equipped,null);
   assert.equal(requests,count,'No HQ redownload during RPG routes');
-  console.log(JSON.stringify({status:'PASS',contracts:completed,completedEngineDuels:engineDuels,mainRewards:15,inventory:true,reputation:true,offline:true,saveRecovery:true,interactiveMap:true,rewardPanels:true,artImport:true,artIntegrity:true,artPersistence:true,branchOptions:12,branchRoutesPlayed:6,scope:'30 fixed-seed AI-vs-AI simulations, at least one actual completed duel per contract, plus independent UI reward routing fixtures'}));
+  console.log(JSON.stringify({status:'PASS',contracts:completed,completedEngineDuels:engineDuels,mainRewards:15,inventory:true,reputation:true,offline:true,saveRecovery:true,interactiveMap:true,rewardPanels:true,artImport:true,artIntegrity:true,artPersistence:true,cinematicView:true,ambienceLifecycle:true,branchOptions:12,branchRoutesPlayed:6,scope:'30 fixed-seed AI-vs-AI simulations, at least one actual completed duel per contract, plus independent UI reward routing fixtures'}));
 
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
