@@ -25,8 +25,18 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   },
   simulate:async id=>{
    const c=NightCityRPG.lookup(id),mine=PRESETS['the-heist'],enemy=PRESETS[c.enemy];
-   for(let seed=3001;seed<3006;seed++){const g=Game.create([mine,enemy],[FastPolicy,FastPolicy],{seed,hooks:{sim:true}});const result=await g.run(94);if(result.status!=='incomplete')return result;}
-   return {status:'incomplete'};
+   // GameOver extends Error. Playwright can serialize an Error without its
+   // custom winner/reason fields. Validate it in the originating JS realm,
+   // then return only plain JSON data, never the Error object itself.
+   const attempts=[];
+   for(let seed=3001;seed<3006;seed++){
+    const g=Game.create([mine,enemy],[FastPolicy,FastPolicy],{seed,hooks:{sim:true}});
+    const result=await g.run(94);
+    const terminal=result instanceof GameOver&&g.s.phase==='over'&&[-1,0,1].includes(result.winner)&&g.s.winner===result.winner&&typeof result.reason==='string'&&result.reason.length>0;
+    if(!terminal&&result.status!=='incomplete')throw new Error('Unrecognized engine result for '+id+' seed '+seed);
+    attempts.push({seed,status:terminal?'completed':'incomplete',winner:terminal?result.winner:null,reason:String(result.reason||''),turns:g.s.turn,gigs:g.s.players.map(p=>p.gigs.length),phase:g.s.phase});
+   }
+   return {attempts,completed:attempts.filter(a=>a.status==='completed').length};
   }
  })});`;
  const auditHTML=runtime.replace(anchor,()=>fixture+'\n'+anchor);
@@ -91,7 +101,10 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   const baseline=await state();let completed=0,engineDuels=0;
   for(const c of config){
    const result=await page.evaluate(id=>window.__primeRpgAudit.simulate(id),c.id);
-   assert(result.status!=='incomplete'&&[-1,0,1].includes(result.winner),'No completed engine duel for '+c.id);engineDuels++;
+   console.log(JSON.stringify({contract:c.id,simulation:result}));
+   assert.equal(result.attempts.length,5,'Fixed simulation matrix');
+   assert(result.attempts.every(a=>a.status==='completed'?[-1,0,1].includes(a.winner)&&a.phase==='over':a.status==='incomplete'&&a.winner===null),'Invalid result serialization');
+   assert(result.completed>0,'No completed engine duel for '+c.id+': '+JSON.stringify(result));engineDuels+=result.completed;
    await page.locator('[data-city-contract="'+c.id+'"]').click();await image();
    assert.equal(await settle(c.id,{winner:0,reason:'not accepted'},false),false);
    await page.locator('#cityAccept').click();await image();
@@ -111,7 +124,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    assert.equal((await state()).totals.xp,before.totals.xp+c.xp);
    assert.equal(await settle(c.id,{winner:0,reason:'routing fixture: duplicate'},false),false);
    await page.locator('#cityContractBack').click();
-   console.log(JSON.stringify({contract:c.id,engineDuel:result.winner,uiRouting:true,rewardOnce:true}));
+   console.log(JSON.stringify({contract:c.id,engineDuelsCompleted:result.completed,uiRouting:true,rewardOnce:true}));
   }
   const after=await state();
   assert.equal(after.totals.main,15);assert.equal(after.totals.side,6);
@@ -136,7 +149,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('[data-city-equip="kiroshi"]').click();
   assert.equal((await state()).rpg.equipped,null);
   assert.equal(requests,count,'No HQ redownload during RPG routes');
-  console.log(JSON.stringify({status:'PASS',contracts:completed,completedEngineDuels:engineDuels,mainRewards:15,inventory:true,reputation:true,offline:true,saveRecovery:true,scope:'six actual AI-vs-AI simulations plus independent UI reward routing fixtures'}));
+  console.log(JSON.stringify({status:'PASS',contracts:completed,completedEngineDuels:engineDuels,mainRewards:15,inventory:true,reputation:true,offline:true,saveRecovery:true,scope:'30 fixed-seed AI-vs-AI simulations, at least one actual completed duel per contract, plus independent UI reward routing fixtures'}));
 
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
