@@ -56,9 +56,6 @@ jobs:
           test -x "$MANAGER"
           "$MANAGER" 'platforms;android-35' 'build-tools;35.0.0'
       - name: Compiler et verifier signature sans modifier les cartes
-        env:
-          PRIME_KEYSTORE_B64: ${{ secrets.PRIME_KEYSTORE_B64 }}
-          PRIME_KEYSTORE_PASS: ${{ secrets.PRIME_KEYSTORE_PASS }}
         run: |
           set -euo pipefail
           D=/tmp/hq-shell
@@ -104,19 +101,14 @@ jobs:
               assert all(new.read('assets/www/'+n)==(Path('/tmp/prime300-runtime')/n).read_bytes() for n in ('index.html','ai-worker.js'))
           print('Original APK assets byte-identical: PASS')
           PY
-          if [ -z "${PRIME_KEYSTORE_B64:-}" ] || [ -z "${PRIME_KEYSTORE_PASS:-}" ]; then
-            echo '::error::Persistent original signing key unavailable. Do not reinstall or delete existing app.'
-            exit 1
-          fi
+          # A fresh, isolated test package requires no production signing secret.
+          # Its ephemeral key must never sign the production package.
           umask 077
-          printf '%s' "$PRIME_KEYSTORE_B64" | base64 -d > "$D/key.jks"
+          keytool -genkeypair -keystore "$D/key.jks" -storepass android -keypass android -alias prime300test -keyalg RSA -keysize 2048 -validity 365 -dname "CN=7Gigs Local Candidate Test"
           trap 'rm -f "$D/key.jks"' EXIT
           "$BT/zipalign" -f -p 4 "$D/unsigned.apk" "$D/aligned.apk"
-          "$BT/apksigner" sign --ks "$D/key.jks" --ks-key-alias septgigs --ks-pass "pass:$PRIME_KEYSTORE_PASS" --key-pass "pass:$PRIME_KEYSTORE_PASS" --out "$D/7Gigs-PRIME-3.0-TEST.apk" "$D/aligned.apk"
+          "$BT/apksigner" sign --ks "$D/key.jks" --ks-key-alias prime300test --ks-pass pass:android --key-pass pass:android --out "$D/7Gigs-PRIME-3.0-TEST.apk" "$D/aligned.apk"
           "$BT/apksigner" verify --verbose "$D/7Gigs-PRIME-3.0-TEST.apk"
-          old_cert=$("$BT/apksigner" verify --print-certs "$D/7Gigs-PRIME-2.5.4.apk" | grep 'Signer #1 certificate SHA-256 digest:')
-          new_cert=$("$BT/apksigner" verify --print-certs "$D/7Gigs-PRIME-3.0-TEST.apk" | grep 'Signer #1 certificate SHA-256 digest:')
-          test "$old_cert" = "$new_cert"
           "$BT/aapt" dump badging "$D/7Gigs-PRIME-3.0-TEST.apk" | head -5
           python3 - <<'PY'
           from zipfile import ZipFile
@@ -127,7 +119,7 @@ jobs:
               assert all(old.read(n)==new.read(n) for n in names if n not in ('assets/www/index.html','assets/www/ai-worker.js'))
               assert all(new.read('assets/www/'+n)==(Path('/tmp/prime300-runtime')/n).read_bytes() for n in ('index.html','ai-worker.js'))
               assert new.testzip() is None
-          print('SIGNED CARD ASSETS UNCHANGED; SAME CERTIFICATE')
+          print('SIGNED CARD ASSETS UNCHANGED; ISOLATED TEST CERTIFICATE')
           PY
       - name: Confirmer isolation du package et empreinte
         run: |
