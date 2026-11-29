@@ -8449,9 +8449,9 @@ const CityAmbience=(()=>{
    for(let i=0;i<len;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;prev=.92*prev+.08*(seed/4294967296*2-1);arr[i]=prev;}
    // Fade at the loop boundary to avoid audible clicks.
    for(let i=0;i<256;i++){arr[i]*=i/256;arr[len-1-i]*=i/256;}
-   const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),ng=ctx.createGain();n.buffer=b;n.loop=true;f.type='bandpass';f.frequency.value=noiseHz;f.Q.value=.6;ng.gain.value=.45;n.connect(f);f.connect(ng);ng.connect(master);n.start(t);sources.push(n);nodes.push(n,f,ng);
-   const pulse=ctx.createOscillator(),pg=ctx.createGain(),filter=ctx.createBiquadFilter();
-   pulse.type='sine';pulse.frequency.value=phase==='launch'?.75:phase==='loss'?.2:.12;pg.gain.value=.07;pulse.connect(pg);pg.connect(ng.gain);pulse.start(t);sources.push(pulse);nodes.push(pulse,pg,filter);
+   const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),filter=ctx.createBiquadFilter(),ng=ctx.createGain();n.buffer=b;n.loop=true;f.type='bandpass';f.frequency.value=noiseHz;f.Q.value=.6;filter.type='lowpass';filter.frequency.value=cut;ng.gain.value=.45;n.connect(f);f.connect(filter);filter.connect(ng);ng.connect(master);n.start(t);sources.push(n);nodes.push(n,f,filter,ng);
+   const pulse=ctx.createOscillator(),pg=ctx.createGain();
+   pulse.type='sine';pulse.frequency.value=phase==='launch'?.75:phase==='loss'?.2:.12;pg.gain.value=.07;pulse.connect(pg);pg.connect(ng.gain);pulse.start(t);sources.push(pulse);nodes.push(pulse,pg);
    // Brief tonal cue for an outcome, distinct from the continuous atmosphere.
    if(phase==='win'||phase==='loss'){
     const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(high,t);o.frequency.linearRampToValueAtTime(phase==='win'?high*1.5:high*.65,t+.8);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.14,t+.1);g.gain.linearRampToValueAtTime(0,t+1);o.connect(g);g.connect(master);o.start(t);o.stop(t+1.05);sources.push(o);nodes.push(o,g);
