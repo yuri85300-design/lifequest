@@ -15,6 +15,10 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   state:()=>({rpg:NightCityRPG.read(),story:storyController().read(),totals:NightCityRPG.totals(NightCityRPG.read(),storyController().read())}),
   config:()=>NightCityRPG.contracts.map(c=>({...c,valid:!!PRESETS[c.enemy]&&!validateDeck(PRESETS[c.enemy]).length,cardValid:!!CARDS[c.card]})),
   active:()=>S.game?.s?.rpgContract||null,
+  route:(id,choice)=>NightCityRPG.route(id,choice,storyController().read()),
+  branches:()=>JSON.parse(JSON.stringify(CITY_BRANCHES)),
+  inspectRoutes:id=>[0,1].map(choice=>NightCityRPG.outcome(id,{routes:{[id]:choice}})),
+
   seedMainWins:()=>{const story=storyController(),state=story.read();state.duels=story.chapters.map(c=>c.id);state.choices=Object.fromEntries(story.chapters.map(c=>[c.id,0]));store.set('storyCindersV1',state);},
   settle:(id,result,route=true)=>{
    if(S.game){S.game=null;S.resolveMain=null;}
@@ -105,6 +109,15 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('[data-city-tab="contracts"]').click();
   assert.equal(await page.locator('[data-city-contract]:not([disabled])').count(),6);
   const baseline=await state();let completed=0,engineDuels=0;
+  const branches=await page.evaluate(()=>window.__primeRpgAudit.branches());
+  assert.equal(Object.keys(branches).length,6);
+  for(const c of config){
+   const routes=await page.evaluate(id=>window.__primeRpgAudit.inspectRoutes(id),c.id);
+   assert.equal(routes.length,2);
+   assert.notEqual(routes[0].outcome,routes[1].outcome);
+   assert.notEqual(routes[0].reaction,routes[1].reaction);
+   assert.notEqual(routes[0].intel,routes[1].intel);
+  }
   for(const c of config){
    const result=await page.evaluate(id=>window.__primeRpgAudit.simulate(id),c.id);
    console.log(JSON.stringify({contract:c.id,simulation:result}));
@@ -116,6 +129,13 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    await page.locator('#cityAccept').click();await image();
    assert((await state()).rpg.accepted.includes(c.id));
    await page.locator('#cityInvestigate').click();await image();
+   assert.equal(await page.locator('[data-city-route]').count(),2);
+   assert.equal(await page.locator('#cityContractPrepare').count(),0);
+   const decision=completed%2;
+   await page.locator('[data-city-route="'+decision+'"]').click();await image();
+   assert.equal((await state()).rpg.routes[c.id],decision);
+   assert.equal(await page.locator('.city-dialogue-text').innerText(),branches[c.id].options[decision].reaction);
+   assert.equal(await page.evaluate(({id,choice})=>window.__primeRpgAudit.route(id,choice),{id:c.id,choice:1-decision}),false);
    await page.locator('#cityContractPrepare').click();await image();
    await page.locator('#cityFight').click();
    await page.locator('.board').waitFor({timeout:30000});
@@ -128,6 +148,8 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    const before=await state();
    assert.equal(await settle(c.id,{winner:0,reason:'routing fixture: victory'}),true);await image();
    assert.equal(await page.locator('.city-reward-panel.success').count(),1);
+   assert((await page.locator('.city-dialogue-text').innerText()).includes(branches[c.id].options[decision].outcome));
+   assert.equal((await state()).rpg.routes[c.id],decision);
    assert.deepEqual(await page.locator('.city-reward-grid strong').allTextContents(),['+'+c.credits+' €$','+'+c.xp+' XP','+1']);
    completed++;
    assert.equal((await state()).totals.balance,before.totals.balance+c.credits);
@@ -148,6 +170,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   assert(await page.locator('[data-city-card]').count()>=30);
   await page.locator('[data-city-tab="profile"]').click();
   assert.equal(await page.locator('.city-rep').count(),5);
+  assert.equal(await page.locator('.city-branch-journal details').count(),6);
   await page.locator('#citySound').click();
   const persisted=await state();
   await ctx.setOffline(false);await page.reload();
@@ -161,7 +184,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('[data-city-equip="kiroshi"]').click();
   assert.equal((await state()).rpg.equipped,null);
   assert.equal(requests,count,'No HQ redownload during RPG routes');
-  console.log(JSON.stringify({status:'PASS',contracts:completed,completedEngineDuels:engineDuels,mainRewards:15,inventory:true,reputation:true,offline:true,saveRecovery:true,interactiveMap:true,rewardPanels:true,scope:'30 fixed-seed AI-vs-AI simulations, at least one actual completed duel per contract, plus independent UI reward routing fixtures'}));
+  console.log(JSON.stringify({status:'PASS',contracts:completed,completedEngineDuels:engineDuels,mainRewards:15,inventory:true,reputation:true,offline:true,saveRecovery:true,interactiveMap:true,rewardPanels:true,branchOptions:12,branchRoutesPlayed:6,scope:'30 fixed-seed AI-vs-AI simulations, at least one actual completed duel per contract, plus independent UI reward routing fixtures'}));
 
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
