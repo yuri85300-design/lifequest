@@ -2690,7 +2690,7 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
  */
 (function(root){
 function create(ctx){
-  const {app,mount,topbar,store,CARDS,PRESETS,LEVELS,allDecks,validateDeck,showCard,startGame,S,toast,openSheet,closeSheet,esc,cardArt}=ctx;
+  const {app,mount,topbar,store,CARDS,PRESETS,LEVELS,allDecks,validateDeck,showCard,startGame,S,toast,openSheet,closeSheet,esc,cardArt,cityRewardHTML}=ctx;
   const cinema=root.StoryCinema283.create({app,mount,topbar,store,esc,cardArt});
   const story=root.StoryCampaign,chapters=story.build(CARDS),key='storyCindersV1';
   function read(){return story.clean(store.get(key,null),chapters);}
@@ -6585,7 +6585,7 @@ const CAMPAIGN_MISSIONS=Object.freeze([
 let storyController280=null;
 function storyController(){
   if(!storyController280)storyController280=window.StoryUI283.create({
-    app,mount,topbar,store,CARDS,PRESETS,LEVELS,allDecks,validateDeck,showCard,startGame,S,toast,openSheet,closeSheet,esc,cardArt
+    app,mount,topbar,store,CARDS,PRESETS,LEVELS,allDecks,validateDeck,showCard,startGame,S,toast,openSheet,closeSheet,esc,cardArt,cityRewardHTML
   });
   return storyController280;
 }
