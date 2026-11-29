@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 28006,
-  "version": "2.8.6",
+  "version_code": 28007,
+  "version": "2.8.7",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.8.6/prime-content-v2.8.6.zip",
-  "sha256": "a5f959cde5072279506dbf4f3d237f998eb587da209722ed27f48744ad1a0876",
-  "notes": "Installation ZIP HQ sans perte via Menu, compatible avec le lanceur actuel. Cartes et sauvegardes conservées."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.8.7/prime-content-v2.8.7.zip",
+  "sha256": "dedca6a4e7d4084147a498c0fd5fa44f46ef49bb223fa499488bdad4338b249b",
+  "notes": "Téléchargement automatique de la campagne HQ sans perte au redémarrage. Aucun import manuel. Cartes et sauvegardes conservées."
 }
