@@ -6725,7 +6725,7 @@ const GameArchive = {
   },
   finish(state,result){
     const replay={schema:this.schema,time:Date.now(),winner:result.winner,reason:result.reason,
-      timeline:S.timeline.slice(),events:S.eventTrace.slice(-100),log:state.log.slice(-350)};
+      timeline:S.timeline.slice(),events:S.eventTrace.slice(-100),log:state.log.slice(-350),actionLedger:(state.actionLedger||[]).slice(-1000)};
     store.set('lastReplayV230',replay);
     this.clear();
   },
@@ -8046,7 +8046,7 @@ function homeMenu() {
       <button type="button" class="btn ghost" data-nav="rules">Règles &amp; aide</button>
       <button type="button" class="btn ghost" data-comfort-large>Texte agrandi : ${typeof Comfort!=='undefined'&&Comfort.read().large?'activé':'désactivé'}</button>
       <button type="button" class="btn ghost" data-comfort-quiet>Réduire les animations : ${typeof Comfort!=='undefined'&&Comfort.read().quiet?'activé':'désactivé'}</button>
-      <div class="prime-home-menu-version">PRIME 2.8.7 · Mises à jour vérifiées depuis GitHub ; sauvegardes et illustrations VF conservées.</div>
+      <div class="prime-home-menu-version">PRIME 2.8.8 · Mises à jour vérifiées depuis GitHub ; sauvegardes et illustrations VF conservées.</div>
       <button type="button" class="btn ghost" data-close-home-menu>Fermer le menu</button>
     </div></div>`);
   sc.querySelector('.sheet').setAttribute('aria-labelledby','prime-home-menu-title');
@@ -8166,7 +8166,7 @@ function homeScreen() {
       ${archiveMessage}
       <div class="hub-learning"><span class="hub-dot"></span><span><strong>NIGHTMARE</strong> · ${S.learningEnabled?`apprentissage actif · ${S.rivalMemory.total} duel(s) analysé(s)`:'apprentissage désactivé'}</span></div>
     </main>
-    <footer class="hub-footer"><span>7 GIGS · NEON ARENA PRIME 2.8.7</span><span>150 illustrations françaises accessibles hors connexion</span></footer>
+    <footer class="hub-footer"><span>7 GIGS · NEON ARENA PRIME 2.8.8</span><span>150 illustrations françaises accessibles hors connexion</span></footer>
   </div></div>`);
   if(window.Native7Gigs){window.StoryCinema283.bindHQ(app);window.StoryCinema283.ensureHQ();}
   const continueButton=app.querySelector('#storyContinue');
@@ -8372,7 +8372,7 @@ function labScreen(){
   const progress=label=>p=>{if(!fStat.isConnected)return;fStat.textContent=p.phase==='screen'?`${label} : essai des decks connus ${p.done}/${p.total}`:
     p.phase==='validation'?`${label} : validation sur des duels jamais vus…`:`${label} : génération ${p.gen}/${p.generations} · ${p.accepted||0} amélioration(s) retenue(s)`;};
   const runForge=async steps=>{
-    if(forging||running||NightmareAuto.running){toast('NIGHTMARE travaille déjà.');return;}
+    if(forging||running||JournalEvolution.running||NightmareAuto.running){toast('NIGHTMARE travaille déjà.');return;}
     forging=true;S.forgeCancel=false;fBtns.forEach(b=>b.disabled=true);fStop.disabled=false;const log=[];
     try{for(const step of steps){if(S.forgeCancel)break;log.push(await step());if(fStat.isConnected)fStat.textContent=log.join(' ');}
       if(S.forgeCancel)log.push('Interrompu.');
@@ -8449,7 +8449,7 @@ function labScreen(){
   stop.onclick=()=>{if(running){S.cancelTraining=true;stat.textContent='Interruption demandée après la partie en cours…';}};
   train.onclick=async()=>{
     if(!NIGHTMARE_TRAINING_CERTIFIED && !NIGHTMARE_TRAINING_EXPERIMENTAL){stat.textContent='Entraînement suspendu : validation des 150 effets officiels incomplète.';return;}
-    if(running)return;
+    if(running||JournalEvolution.running)return;
     running=true;S.training=true;S.cancelTraining=false;train.disabled=true;stop.disabled=false;adopt.hidden=true;if(restore)restore.disabled=true;
     try{
       const runSeed=(()=>{try{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0];}catch(_){return (Date.now()^Math.floor(Math.random()*4294967296))>>>0;}})();
@@ -8943,7 +8943,7 @@ async function startGame(resume=false) {
   });
   S.ticker = 'Jet de d20 pour savoir qui commence…'; S.fx = {}; S.acts = []; S.resolveMain = null; S.thinking = false;
   S.aiStats={searched:0,fallback:0,timeout:0,error:0,last:'Aucune décision',lastMs:0};
-  const session=S.learningEnabled ? window.RivalLearning.begin(S.rivalMemory,mine,theirs) : null;
+  const session=S.learningEnabled ? (restore?.session&&!restore.session.finished?restore.session:window.RivalLearning.begin(S.rivalMemory,mine,theirs)) : null;
   S.duelLearner=session;
   let g;
   const hooks = {
@@ -9012,6 +9012,7 @@ async function startGame(resume=false) {
     g = restore?new Game(restore.state,[human,enemy],hooks)
       :Game.create([mine, theirs], [human,enemy], { names: [S.pseudo, "L'IA"], hooks });
   } catch(e) { console.error(e); showDuelFailure(e,null); return; }
+  ActionLedger.attach(g);
   S.game = g; render();
   let res;
   try { res = await g.run(null,{resume:!!restore}); } catch (e) {
@@ -9021,11 +9022,12 @@ async function startGame(resume=false) {
     return;
   }
   if (S.game !== g) return;
+  ActionLedger.finish(g,res);
   GameArchive.finish(g.s,res);
   // One completed, real duel is recorded exactly once; never promote an incomplete simulation.
   CareerStats.record(res,allDecks()[S.myDeck]?.name||S.myDeck,S.campaignRun||(S.storyRun?'Signal · '+S.storyRun:null));
   if(S.storyRun)storyController().onDuelResult(S.storyRun,res);
-  if(!S.campaignRun)setTimeout(()=>NightmareAuto.afterDuel(mine,allDecks()[S.myDeck]?.name||'votre deck'),1500);
+  if(!S.campaignRun)setTimeout(async()=>{if(S.game!==g||g.s.phase!=='over')return;S.forgeCancel=false;await JournalEvolution.run();if(S.game===g&&g.s.phase==='over')await NightmareAuto.afterDuel(mine,allDecks()[S.myDeck]?.name||'votre deck');},1500);
   if(S.campaignRun)CampaignProgress.finish(S.campaignRun,res);
   if(session){
     S.rivalMemory=window.RivalLearning.finish(S.rivalMemory,session,res.winner);
