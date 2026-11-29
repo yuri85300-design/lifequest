@@ -6652,7 +6652,7 @@ const JournalEvolution={
     this.running=true;S.training=true;
     const report={lastId:data[data.length-1].id,sourceDuels:Math.min(data.length,12),status:'testing',wins:0,losses:0,draws:0,incomplete:0,done:0,total:200,seed};
     const stop=()=>S.forgeCancel||!S.forgeAuto||!S.learningEnabled||S.brain!==base||!!S.game&&S.game.s.phase!=='over';
-    const save=()=>store.set('journalEvolutionV288',report);
+    const save=()=>{store.set('journalEvolutionV288',report);const el=app.querySelector('#journalEvolutionStatus');if(el)el.textContent=journalEvolutionText();};
     try{
       save();
       for(let k=0;k<200;k++){
@@ -8245,6 +8245,12 @@ function labIdleText(){
   if(r&&r.rulesHash===PRETRAINED_BRAIN.rulesHash&&!r.upgraded)return `Dernier entraînement : le champion actuel est resté le plus fort (${r.wins} V / ${r.losses} D / ${r.draws} N sur ${r.validationMatches}).`;
   return 'Prêt : 300 auto-duels puis 80 duels de validation contre le champion actuel.';
 }
+function journalEvolutionText(){
+  const n=ActionLedger.summaries().length,r=store.get('journalEvolutionV288',null);
+  if(!r)return n<3?'Journal IA : '+n+'/3 duels terminés avant la première analyse.':'Journal IA : observations disponibles, en attente d’une hypothèse à tester.';
+  const status={testing:'Validation en cours',adopted:'Nouveau champion tactique adopté',retained:'Champion précédent conservé',cancelled:'Validation interrompue',error:'Validation en erreur','storage-error':'Stockage insuffisant'}[r.status]||r.status;
+  return 'Journal IA : '+n+' duel(s) observés · '+status+' · '+r.done+'/'+r.total+' tests · '+r.wins+' V / '+r.losses+' D / '+r.draws+' N · '+r.incomplete+' incomplets'+(Number.isFinite(r.rate)?' · '+Math.round(r.rate*100)+' % de points':'')+'.';
+}
 function forgeIdleText(){
   const n=Object.keys(NightmareDecks.all()).length,l=NightmareAuto.last;
   return `${n} deck(s) NIGHTMARE enregistré(s).`+(l?` Dernier apprentissage après duel (${new Date(l.date).toLocaleTimeString('fr-FR')}) : ${l.result==='aucun'?'pas de contre-deck assez fort contre « '+l.target+' »':l.result==='interrompu'?'interrompu':'contre-deck trouvé contre « '+l.target+' »'}.`:'');
@@ -8289,6 +8295,7 @@ function labScreen(){
          <button class="btn ghost" id="forgeStop" disabled>Interrompre</button>
        </div>
        <div class="lab-status" id="forgeStatus" role="status" aria-live="polite">${esc(forgeIdleText())}</div>
+       <div class="lab-status" id="journalEvolutionStatus" role="status">${esc(journalEvolutionText())}</div><p class="lab-foot">Les journaux de duels terminés proposent des modifications des poids tactiques. 200 parties de validation, au moins 58 % de points ; les règles ne sont jamais modifiées.</p><button class="btn ghost" id="journalTrain">Analyser les journaux et tester un challenger</button>
        <label class="lab-foot" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="forgeAuto" ${S.forgeAuto?'checked':''}> Évolution automatique : chercher un contre-deck après chacun de vos duels et adopter seul les champions validés.</label>
        <div id="forgeList"></div>
        <div class="lab-actions" style="flex-wrap:wrap;margin-top:8px">
@@ -8372,6 +8379,7 @@ function labScreen(){
       S.custom[key]={name:d.name.replace('NIGHTMARE · ','Copie · '),desc:'Copie d’un deck NIGHTMARE',legends:d.legends.slice(),main:d.main.slice()};store.set('decks',S.custom);toast('Deck copié dans vos decks');});
     fList.querySelectorAll('[data-nm-del]').forEach(b=>b.onclick=()=>{if(!window.confirm('Supprimer ce deck NIGHTMARE ?'))return;NightmareDecks.remove(b.dataset.nmDel);if(S.aiDeck===b.dataset.nmDel){S.aiDeck='nm-adaptive';store.set('aiDeck',S.aiDeck);}drawList();});};
   drawList();
+  app.querySelector('#journalTrain').onclick=()=>{if(JournalEvolution.running||S.training||NightmareAuto.running)return toast('Un entraînement est déjà actif.');if(S.game&&S.game.s.phase!=='over')return toast('Terminez le duel avant l’entraînement.');S.forgeCancel=false;JournalEvolution.run();};
   app.querySelector('#forgeAuto').onchange=e=>{S.forgeAuto=!!e.target.checked;store.set('nightmareAutoEvolve',S.forgeAuto);toast(S.forgeAuto?'Évolution automatique activée':'Évolution automatique désactivée');};
   let forging=false;
   const progress=label=>p=>{if(!fStat.isConnected)return;fStat.textContent=p.phase==='screen'?`${label} : essai des decks connus ${p.done}/${p.total}`:
@@ -9046,7 +9054,7 @@ async function startGame(resume=false) {
   // One completed, real duel is recorded exactly once; never promote an incomplete simulation.
   CareerStats.record(res,allDecks()[S.myDeck]?.name||S.myDeck,S.campaignRun||(S.storyRun?'Signal · '+S.storyRun:null));
   if(S.storyRun)storyController().onDuelResult(S.storyRun,res);
-  if(!S.campaignRun)setTimeout(async()=>{if(S.game!==g||g.s.phase!=='over')return;S.forgeCancel=false;await JournalEvolution.run();if(S.game===g&&g.s.phase==='over')await NightmareAuto.afterDuel(mine,allDecks()[S.myDeck]?.name||'votre deck');},1500);
+  setTimeout(async()=>{if(S.game!==g||g.s.phase!=='over')return;S.forgeCancel=false;await JournalEvolution.run();if(!S.campaignRun&&S.game===g&&g.s.phase==='over')await NightmareAuto.afterDuel(mine,allDecks()[S.myDeck]?.name||'votre deck');},1500);
   if(S.campaignRun)CampaignProgress.finish(S.campaignRun,res);
   if(session){
     S.rivalMemory=window.RivalLearning.finish(S.rivalMemory,session,res.winner);
