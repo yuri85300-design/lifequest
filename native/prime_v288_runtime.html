@@ -6577,7 +6577,7 @@ const ActionLedger=(()=>{
       const before=snapshot(this,i),eligible=this.payers(i,exclude);
       if(prefer){const k=eligible.findIndex(x=>x.ref.uid===prefer);if(k>0)eligible.unshift(eligible.splice(k,1)[0]);}
       const valid=Number.isInteger(n)&&n>=0&&eligible.length>=n;
-      if(!Number.isInteger(n)||n<0){add(this,i,'payment',{cost:n,accepted:false,before,after:before,sources:[]});return false;}
+      if(!valid){add(this,i,'payment',{cost:n,accepted:false,before,after:before,sources:[]});return false;}
       const sources=valid?eligible.slice(0,n).map(x=>x.kind==='eddie'?{kind:'eddie'}:{kind:'legend',slot:this.P(i).legends.indexOf(x.ref)+1,card:x.ref.faceUp?x.ref.id:null}):[];
       const ok=await pay.call(this,i,n,exclude,prefer);
       add(this,i,'payment',{cost:n,accepted:!!ok,eligible:eligible.length,before,after:snapshot(this,i),sources:ok?sources:[]});
@@ -6793,6 +6793,8 @@ function timelineScreen(){
   <div class="row2"><button class="btn ghost" id="replayPrev">◀ Précédent</button><button class="btn ghost" id="replayNext">Suivant ▶</button></div>
   <div id="logDetails" class="sim-hint" aria-live="polite"></div>
   <div id="replayBoard" class="prime-replay-board"></div>
+  <button class="btn primary" id="actionLast">Journal des actions et paiements</button>
+  <div id="actionHistory"></div>
   <button class="btn ghost" id="logExport">Exporter le journal</button>
   </div></div>`);
   const inp=app.querySelector('#logStep'),detail=app.querySelector('#logDetails');
@@ -6811,6 +6813,9 @@ function timelineScreen(){
   app.querySelector('#replayPrev').onclick=()=>{inp.value=Math.max(0,+inp.value-1);renderPoint();};
   app.querySelector('#replayNext').onclick=()=>{inp.value=Math.min(points.length-1,+inp.value+1);renderPoint();};
   app.querySelector('#logExport').onclick=()=>downloadPrimeJson('7gigs-journal-2.3.json',r);
+  app.querySelector('#actionLast').onclick=()=>actionJournalSheet(r);
+  const history=ActionLedger.history().slice().reverse();app.querySelector('#actionHistory').innerHTML=history.map((x,i)=>'<button class="btn ghost" data-action-history="'+i+'">'+esc(new Date(x.time).toLocaleString('fr-FR'))+' · '+x.rows.length+' actions</button>').join('')||'Aucun duel détaillé archivé.';
+  app.querySelectorAll('[data-action-history]').forEach(b=>b.onclick=()=>actionJournalSheet(history[+b.dataset.actionHistory]));
 }
 
 /* PRIME 2.7 — mathematical deck diagnostics (all draws without replacement). */
@@ -8823,11 +8828,22 @@ function gigSheet() {
   sc.querySelector('[data-close]').onclick = closeSheet;
   const attackBtn=sc.querySelector('[data-gig-command]');if(attackBtn)attackBtn.onclick=gigAttackSheet;
 }
-function logSheet() {
-  const g = S.game; const lines = g.s.log.slice(-160);
-  const sc = openSheet(`<h4>Journal</h4><div class="body" id="logbody">${lines.map(l => `<div class="logline ${l.cls || ''}">${esc(l.msg)}</div>`).join('')}</div><div class="acts"><button class="btn ghost" data-close>Fermer</button></div>`);
-  sc.querySelector('[data-close]').onclick = closeSheet; const b = sc.querySelector('#logbody'); b.scrollTop = b.scrollHeight;
+function actionJournalSheet(saved=null){
+  const rows=()=>saved?saved.rows||saved.actionLedger||[]:S.game?.s.actionLedger||[];
+  const sc=openSheet('<h4>Journal des actions</h4><p class="sub">Paiements, ressources, ventes et actions résolues.</p><div class="row2"><select id="actionActor" aria-label="Joueur"><option value="all">Tous</option><option value="1">IA</option><option value="0">Vous</option></select><select id="actionType" aria-label="Type"><option value="all">Toutes les actions</option><option value="economy">Économie</option><option value="combat">Combat</option></select></div><div class="body" id="actionLedgerRows" style="max-height:54vh;overflow:auto"></div><div class="acts"><button class="btn ghost" id="actionExport">Exporter JSON</button><button class="btn ghost" id="actionOldLog">Journal des effets</button><button class="btn ghost" data-close>Fermer</button></div>');
+  const refresh=()=>{const a=sc.querySelector('#actionActor').value,t=sc.querySelector('#actionType').value,body=sc.querySelector('#actionLedgerRows'),near=body.scrollHeight-body.scrollTop-body.clientHeight<60;
+    const econ=['payment','sell','ready','effectSale','turn','end'],f=rows().filter(x=>(a==='all'||String(x.actor)===a)&&(t==='all'||(t==='economy'?econ.includes(x.kind):!econ.includes(x.kind))));
+    body.innerHTML=f.length?f.map(x=>'<div class="logline">'+esc(ActionLedger.line(x))+'</div>').join(''):'<p>Aucune action pour ce filtre.</p>';if(near)body.scrollTop=body.scrollHeight;};
+  sc._refreshLedger=refresh;sc.querySelector('#actionActor').onchange=refresh;sc.querySelector('#actionType').onchange=refresh;
+  sc.querySelector('#actionExport').onclick=()=>downloadPrimeJson('7gigs-actions.json',{schema:288,rows:rows(),winner:saved?.winner??S.game?.s.winner??null});
+  sc.querySelector('#actionOldLog').onclick=()=>legacyLogSheet(saved);sc.querySelector('[data-close]').onclick=closeSheet;refresh();
 }
+function legacyLogSheet(saved=null){
+  const lines=(saved?.log||(!saved?S.game?.s.log:null)||(!saved?store.get('lastReplayV230',{})?.log:null)||[]).slice(-400);
+  const sc=openSheet('<h4>Journal des effets</h4><div class="body" id="logbody">'+lines.map(l=>'<div class="logline '+esc(l.cls||'')+'">'+esc(l.msg)+'</div>').join('')+'</div><div class="acts"><button class="btn ghost" data-close>Fermer</button></div>');
+  sc.querySelector('[data-close]').onclick=closeSheet;const b=sc.querySelector('#logbody');b.scrollTop=b.scrollHeight;
+}
+function logSheet(){actionJournalSheet();}
 function gameMenu() {
   const sc = openSheet(`<h4>Centre de commandement</h4><p class="sub">Touchez une carte pour jouer. Maintenez pour examiner son effet.</p><div class="body prime-menu-scroll"><div class="acts">
     <button class="btn" data-perf>Qualité graphique : ${Perf.mode==='fluide'?'Fluidité maximum':'Effets complets'}</button>
@@ -8838,11 +8854,13 @@ function gameMenu() {
     <button class="btn" data-sp>Animations : ${S.speed < .2 ? 'Instantané' : S.speed < .9 ? 'Normal' : 'Immersif'}</button>
     <button class="btn" data-audio>Son d’arène : ${S.audio ? 'activé' : 'désactivé'}</button>
     <div class="sim-hint">IA : ${esc(S.aiStats.last)} · Recherche ${S.aiStats.searched} · Replis ${S.aiStats.fallback} · Dépassements ${S.aiStats.timeout}</div>
+    <button class="btn" data-action-journal>Journal des actions · Eddies</button>
     <button class="btn" data-tactical-situation>◈ Comprendre le plateau</button>
     <button class="btn" data-guide>◈ Guide de combat · 8 étapes</button>
     <button class="btn" data-rules>Règles du jeu</button><button class="btn ghost" data-suspend>Suspendre la partie</button><button class="btn danger" data-quit>Abandonner la partie</button><button class="btn ghost" data-close>Reprendre</button></div></div>
     <div class="prime-menu-update"><button type="button" class="prime-update-button" data-prime-update>↻ Vérifier les mises à jour sur GitHub</button><small>Le duel peut être repris depuis sa dernière sauvegarde après mise à jour.</small></div>`);
   sc.querySelector('[data-close]').onclick = closeSheet;
+  sc.querySelector('[data-action-journal]').onclick=()=>actionJournalSheet();
   sc.querySelector('[data-guide]').onclick=()=>{closeSheet();combatGuide();};
   sc.querySelector('[data-tactical-situation]').onclick=()=>{closeSheet();tacticalSituation();};
   sc.querySelector('[data-audio]').onclick=()=>{S.audio=!S.audio;store.set('audio',S.audio);closeSheet();};
@@ -8953,6 +8971,7 @@ async function startGame(resume=false) {
       if(el) el.innerHTML=on?'<span class="thinking">réfléchit<i>…</i></span>':LEVELS[S.level][0]; else render(); },
     async ui(ev, d) {
       guard(g);
+      ActionLedger.event(g,ev,d);
       // Progression du guide : uniquement les actions du joueur humain,
       // jamais celles de l’adversaire ni les débuts de tour automatiques.
       if (d?.p===HUMAN && ['sell','play','call','attack','steal'].includes(ev)) CombatGuide.mark(ev);
