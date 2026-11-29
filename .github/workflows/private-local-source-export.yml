@@ -15,6 +15,8 @@ jobs:
           name: existing-runtime-local-test
           path: |
             native/prime_v284_runtime.html
+            native/prime_v285_runtime.html
+            native/story_private_pack_285.test.cjs
             native/build_ota_content.py
             native/engine.js
             native/story_campaign_282.cjs
