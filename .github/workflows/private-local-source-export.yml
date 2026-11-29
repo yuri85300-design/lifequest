@@ -16,6 +16,8 @@ jobs:
           path: |
             native/prime_v284_runtime.html
             native/prime_v285_runtime.html
+            native/prime_v286_runtime.html
+            native/story_hq_286.test.cjs
             native/story_private_pack_285.test.cjs
             native/build_ota_content.py
             native/engine.js
