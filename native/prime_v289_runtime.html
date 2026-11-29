@@ -2625,7 +2625,7 @@ function create(ctx){
   function chapter(index){
     const i=Number(index);
     if(!Number.isInteger(i)||i<0||i>=chapters.length||!available(i))return home();
-    const c=chapters[i],state=read(),p=story.progress(chapters,state,c.id),ready=p.learned===p.total&&p.practiced===p.total&&p.combo&&p.choice;
+    const c=chapters[i],state=read(),p=story.progress(chapters,state,c.id),ready=story.available(chapters,state,i)&&p.learned===p.total&&p.practiced===p.total&&p.combo&&p.choice;
     const pair=combo(i),localPair=story.chapterPair(chapters,i,CARDS),choice=state.choices[c.id];
     const cardItems=c.cards.map((id,j)=>{
       const d=CARDS[id],stage=state.steps[id]||0,practiced=state.practices?.[id]===true,mastered=stage===2&&practiced,info=story.info(d);
@@ -2663,7 +2663,7 @@ function create(ctx){
       +'<section class="story-panel"><small>TRANSMISSION ET CHOIX</small><p>Revoir une transmission permet de comprendre les conséquences du choix narratif, sans créer de victoire fictive.</p>'
       +'<button type="button" class="btn ghost" id="storyInterlude" '+(choice!==0&&choice!==1?'disabled':'')+'>▶ Transmission après mon choix</button></section>';
     if(p.completed)html+='<section class="story-reveal"><h3>ARCHIVE DÉCHIFFRÉE</h3><p>'+esc(c.reveal)+'</p></section>';
-    html+='<section class="story-panel"><p>'+(p.completed?'✓ Chapitre terminé.':ready?'Les dix cartes, leurs décisions tactiques, le combo et le choix sont validés.':'Pour continuer : étudiez les dix cartes, réussissez leurs dix décisions tactiques, passez le test de combo et prenez une décision.')+'</p>'
+    html+='<section class="story-panel"><p>'+(p.completed?'✓ Chapitre terminé.':ready?'Les dix cartes, leurs décisions tactiques, le combo et le choix sont validés.':'Pour obtenir la maîtrise du chapitre : étudiez les dix cartes, réussissez leurs dix décisions tactiques, passez le test de combo, prenez une décision et validez les dossiers précédents. Les victoires de l’aventure sont indépendantes.')+'</p>'
       +'<div class="row2"><button class="btn primary" id="storyComplete" '+(!ready||p.completed?'disabled':'')+'>Terminer le chapitre</button>'
       +(p.completed?'<button class="btn primary" id="storyNext">'+(i===chapters.length-1?'Voir l’épilogue':'Chapitre suivant')+'</button>':'')
       +'</div></section></div></div>';
@@ -2803,10 +2803,10 @@ function create(ctx){
   }
   function afterDuelOrHome(){
     const p=store.get('storyCinemaPending283',null),idx=chapters.findIndex(c=>c.id===p?.id);
-    if(idx<0||!available(idx))return home();
+    if(idx<0)return home();
     if(root.Native7Gigs&&!root.StoryCinema283.isHQ())return root.StoryCinema283.ensureHQ().then(ok=>ok?afterDuelOrHome():home());
-    store.del('storyCinemaPending283');
-    return scene(idx,p.phase,()=>root.StoryCinema283.hasPersonalArt(chapters[idx].id)?adventureDebrief(idx,p.phase):chapter(idx));
+    if(!available(idx))return home();
+    return scene(idx,p.phase,()=>{store.del('storyCinemaPending283');return root.StoryCinema283.hasPersonalArt(chapters[idx].id)?adventureDebrief(idx,p.phase):chapter(idx);});
   }
   function adventureDebrief(index,phase){
     const c=chapters[index],state=read(),won=phase==='win'&&state.duels.includes(c.id),next=won&&adventureDone(state,index)&&index+1<chapters.length;
@@ -2819,7 +2819,7 @@ function create(ctx){
     const state=read(),total=chapters.reduce((n,c)=>n+c.cards.length,0),
       learned=Object.values(state.steps).filter(x=>x===2).length,
       practiced=Object.values(state.practices||{}).filter(Boolean).length;
-    const ending=story.ending(chapters,state);
+    const ending=story.ending(chapters,state)||(adventureDone(state,chapters.length-1)?story.ending(chapters,{...state,complete:chapters.map(c=>c.id)}):null);
     const nextIndex=chapters.findIndex((c,i)=>available(i)&&!state.complete.includes(c.id)&&!adventureDone(state,i));
     const items=chapters.map((c,i)=>{
       const allowed=available(i),p=story.progress(chapters,state,c.id),won=adventureDone(state,i);
@@ -2868,7 +2868,7 @@ function create(ctx){
     }
     return start();
   }
-  async function resume(){if(root.Native7Gigs){if(!await root.StoryCinema283.ensureHQ()){home();return;}}else{try{await root.StoryCinema283.loadArt();}catch(_){}}const state=read();const index=chapters.findIndex((c,i)=>available(i)&&!state.complete.includes(c.id)&&!adventureDone(state,i));return index<0?home():enterChapter(index);}
+  async function resume(){if(root.Native7Gigs){if(!await root.StoryCinema283.ensureHQ()){home();return;}}else{try{await root.StoryCinema283.loadArt();}catch(_){}}if(store.get('storyCinemaPending283',null))return afterDuelOrHome();const state=read();const index=chapters.findIndex((c,i)=>available(i)&&!state.complete.includes(c.id)&&!adventureDone(state,i));return index<0?home():enterChapter(index);}
   return {home,resume,chapter,card,scene,duel,onDuelResult,afterDuelOrHome,read,chapters};
 }
 root.StoryUI283={create};
