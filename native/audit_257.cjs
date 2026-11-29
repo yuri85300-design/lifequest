@@ -26,7 +26,7 @@ assert.equal(updateAttrs,3,'Only two menu update actions plus the click delegate
 assert(html.includes("if(menu){e.preventDefault();homeMenu();return;}"),'Home menu bridge missing');
 const {window,document}=parseHTML('<html><body><div id="app"></div></body></html>');
 const app=document.querySelector('#app');
-let updates=0, archive=null, notices=[];
+let updates=0, archive=null, notices=[], hqBinds=0, hqStarts=0;
 const S={sheet:null,myDeck:'deck1',learningEnabled:true,rivalMemory:{total:4},brain:{matches:0}};
 const ctx={window,document,app,S,console,setTimeout,clearTimeout,
   closeSheet(){if(S.sheet){S.sheet.remove();S.sheet=null;}},
@@ -52,10 +52,13 @@ ctx.storyController=()=>({
   resume(){}
 });
 window.Native7Gigs={checkForUpdates(){updates++}};
+// Isolated DOM harness does not load the story module. Its download/storage behavior is tested by the full HQ browser suite.
+window.StoryCinema283={bindHQ(scope){assert(scope&&scope.querySelectorAll);hqBinds++;},ensureHQ(){hqStarts++;return Promise.resolve(true);}};
 vm.createContext(ctx);
 vm.runInContext(html.slice(start,end)+'\nglobalThis.F={mount,homeMenu,requestPrimeUpdate}',ctx);
 vm.runInContext(html.slice(hs,he)+'\nglobalThis.H=homeScreen',ctx);
 ctx.H();
+if(html.includes('window.StoryCinema283.ensureHQ();')){assert.equal(hqStarts,1,'Native home must start HQ installation');assert.equal(hqBinds,1,'Native home must bind HQ progress');}
 assert(app.querySelector('.hub-hero'),'TCG hero missing');
 assert(app.querySelector('.hub-story-hero [data-nav="story"]'),'Main hero must invite players into the campaign');
 assert(app.querySelector('#storyContinue'),'Homepage must offer a direct chapter resume');
