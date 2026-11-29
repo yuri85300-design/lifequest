@@ -2926,7 +2926,7 @@ function create(ctx){
     return start();
   }
   async function resume(){if(root.Native7Gigs){if(!await root.StoryCinema283.ensureHQ()){home();return;}}else{try{await root.StoryCinema283.loadArt();}catch(_){}}if(store.get('storyCinemaPending283',null))return afterDuelOrHome();const state=read();const index=chapters.findIndex((c,i)=>available(i)&&!state.complete.includes(c.id)&&!adventureDone(state,i));return index<0?home():enterChapter(index);}
-  return {home,resume,chapter,card,scene,duel,onDuelResult,afterDuelOrHome,read,chapters,enterChapter};
+  return {home,resume,chapter,card,scene,duel,onDuelResult,afterDuelOrHome,read,chapters,enterChapter,available};
 }
 root.StoryUI283={create};
 if(typeof module!=='undefined'&&module.exports)module.exports={create};
@@ -8232,7 +8232,7 @@ function cityScreen(tab='map'){
  if(tab==='map'){
   body='<div class="city-hero">'+picture(art(0),'Watson sous les néons')+'<div><small>NIGHT CITY // 2077</small><h1>LA VILLE<br>EST À TOI.</h1><p>Explore les secteurs, négocie les contrats et poursuis l’enquête.</p><button class="btn primary" id="cityMainStory">Reprendre Les Cendres du Signal</button></div></div>';
   body+='<h3>Les quinze secteurs de l’enquête</h3><div class="city-grid">'+story.chapters.map((c,i)=>{
-    const unlocked=i===0||state.duels.includes(story.chapters[i-1]?.id)||state.complete.includes(story.chapters[i-1]?.id);
+    const unlocked=story.available(i);
     return '<article class="city-tile">'+picture(art(i),c.place)+'<div><small>'+String(i+1).padStart(2,'0')+' · '+(state.duels.includes(c.id)?'CONTRAT RÉUSSI':unlocked?'ACCESSIBLE':'VERROUILLÉ')+'</small><h3>'+esc(c.place)+'</h3><p>'+esc(c.title)+'</p>'+btn('Explorer','data-city-sector',i,!unlocked)+'</div></article>';
   }).join('')+'</div>';
  }else if(tab==='contracts'){
