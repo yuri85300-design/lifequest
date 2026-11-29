@@ -1,0 +1,142 @@
+'use strict';
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto');
+const root=process.argv[2],assets=process.argv[3];
+const names=['prime-story-hq-01.bin','prime-story-hq-02.bin'];
+const parts=names.map(n=>fs.readFileSync(path.join(assets,n)));
+assert.equal(crypto.createHash('sha256').update(Buffer.concat(parts)).digest('hex'),'98bfdbc152e285be673e5a7a87981065c8f8c9d5965c7d3ad82c2107aa35f582');
+const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/updates/story-hq/';
+(async()=>{
+ // The UI is enclosed in an IIFE. Expose only the fixture operations in the
+ // HTML served by this test, never in the OTA archive or production runtime.
+ const runtime=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ const anchor='homeScreen();\nPromise.all([Photos.loadAll(), ArtCache.loadAll(), FrenchArt.loadAll()])';
+ assert.equal(runtime.split(anchor).length,2,'Unique UI closure audit anchor');
+ const fixture=String.raw`Object.defineProperty(window,'__primeRpgAudit',{value:Object.freeze({
+  state:()=>({rpg:NightCityRPG.read(),story:storyController().read(),totals:NightCityRPG.totals(NightCityRPG.read(),storyController().read())}),
+  config:()=>NightCityRPG.contracts.map(c=>({...c,valid:!!PRESETS[c.enemy]&&!validateDeck(PRESETS[c.enemy]).length,cardValid:!!CARDS[c.card]})),
+  active:()=>S.game?.s?.rpgContract||null,
+  seedMainWins:()=>{const story=storyController(),state=story.read();state.duels=story.chapters.map(c=>c.id);store.set('storyCindersV1',state);},
+  settle:(id,result,route=true)=>{
+   if(S.game){S.game=null;S.resolveMain=null;}
+   GameArchive.clear();
+   const ok=NightCityRPG.record(id,result,storyController().read());
+   if(route)cityContract(id,result.winner===0?'win':'loss');
+   return ok;
+  },
+  simulate:async id=>{
+   const c=NightCityRPG.lookup(id),mine=PRESETS['the-heist'],enemy=PRESETS[c.enemy];
+   for(let seed=3001;seed<3006;seed++){const g=Game.create([mine,enemy],[FastPolicy,FastPolicy],{seed,hooks:{sim:true}});const result=await g.run(94);if(result.status!=='incomplete')return result;}
+   return {status:'incomplete'};
+  }
+ })});`;
+ const auditHTML=runtime.replace(anchor,()=>fixture+'\n'+anchor);
+ const server=http.createServer((req,res)=>{const file=req.url==='/index.html'?'index.html':req.url==='/ai-worker.js'?'ai-worker.js':null;if(!file){res.statusCode=404;return res.end();}res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':'text/javascript');res.end(file==='index.html'?auditHTML:fs.readFileSync(path.join(root,file)));});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ try{
+  const ctx=await browser.newContext({viewport:{width:844,height:390},reducedMotion:'reduce'});
+  await ctx.addInitScript(()=>{window.Native7Gigs={checkForUpdates(){},saveText(){}};});
+  let tamper=true,requests=0;
+  await ctx.route('**/*',async r=>{
+   const url=r.request().url();
+   if(url.startsWith(origin+'/'))return r.continue();
+   const i=names.findIndex(n=>url===raw+n);
+   if(i>=0){requests++;const data=Buffer.from(parts[i]);if(tamper&&i===0)data[10]^=1;return r.fulfill({status:200,headers:{'access-control-allow-origin':'*','content-type':'application/octet-stream'},body:data});}
+   return r.abort();
+  });
+  const page=await ctx.newPage();await page.goto(origin+'/index.html');
+  await page.locator('[data-hq-status]').filter({hasText:'SHA-256'}).waitFor({timeout:120000});
+  assert.equal(await page.evaluate(()=>StoryCinema283.isHQ()),false);
+  assert.equal(await page.locator('#hqUpdateFile').count(),0);
+  tamper=false;
+  await page.locator('[data-hq-retry]').click();
+  await page.locator('[data-hq-status]').filter({hasText:'150/150'}).waitFor({timeout:120000});
+  assert.equal(await page.evaluate(()=>StoryCinema283.artCount()),15);
+  assert.equal(await page.evaluate(()=>StoryCinema283.isHQ()),true);
+  const count=requests;
+  await page.reload();
+  await page.locator('[data-hq-status]').filter({hasText:'150/150'}).waitFor({timeout:30000});
+  assert.equal(requests,count,'Stored archive must not redownload');
+  await page.locator('[data-open-home-menu]').first().click();assert.equal(await page.locator('#hqUpdateFile').count(),0);await page.locator('[data-close-home-menu]').click();
+  await ctx.setOffline(true);
+  const state=()=>page.evaluate(()=>window.__primeRpgAudit.state());
+  const settle=(id,result,route=true)=>page.evaluate(({id,result,route})=>window.__primeRpgAudit.settle(id,result,route),{id,result,route});
+  const image=async()=>{
+   const im=page.locator('.city-dialogue>.city-picture');await im.scrollIntoViewIfNeeded();
+   const status=await im.evaluate(async i=>{await i.decode();return {blob:i.src.startsWith('blob:'),w:i.naturalWidth,h:i.naturalHeight};});
+   assert(status.blob&&status.w>=180&&status.h>=100,JSON.stringify(status));
+  };
+  const initial=await state();assert.equal(initial.totals.balance,0);assert.equal(initial.totals.xp,0);
+  const config=await page.evaluate(()=>window.__primeRpgAudit.config());
+  assert.equal(config.length,6);assert(config.every(c=>c.valid&&c.cardValid));
+  await page.locator('#cityLaunch').click();
+  assert.equal(await page.locator('[data-city-sector]').count(),15);
+  assert.equal(await page.locator('[data-city-sector]:not([disabled])').count(),1);
+  await page.locator('[data-city-tab="inventory"]').click();
+  assert.equal(await page.locator('[data-city-buy]:disabled').count(),4);
+  await page.locator('[data-city-tab="contracts"]').click();
+  assert.equal(await page.locator('[data-city-contract]:not([disabled])').count(),1);
+  await page.locator('[data-city-contract="jackie"]').click();await image();
+  await page.locator('#cityDecline').click();await image();
+  assert.deepEqual((await state()).rpg.declined,['jackie']);
+  assert.equal((await state()).totals.balance,0);
+  await page.locator('#cityContractBack').click();
+  // Test-only prior story fixture for unlocking the full map. The original
+  // 30-route browser audit validates main-story routing separately.
+  await page.evaluate(()=>window.__primeRpgAudit.seedMainWins());
+  await page.locator('[data-city-tab="map"]').click();
+  assert.equal(await page.locator('[data-city-sector]:not([disabled])').count(),15);
+  await page.locator('[data-city-tab="contracts"]').click();
+  assert.equal(await page.locator('[data-city-contract]:not([disabled])').count(),6);
+  const baseline=await state();let completed=0,engineDuels=0;
+  for(const c of config){
+   const result=await page.evaluate(id=>window.__primeRpgAudit.simulate(id),c.id);
+   assert(result.status!=='incomplete'&&[-1,0,1].includes(result.winner),'No completed engine duel for '+c.id);engineDuels++;
+   await page.locator('[data-city-contract="'+c.id+'"]').click();await image();
+   assert.equal(await settle(c.id,{winner:0,reason:'not accepted'},false),false);
+   await page.locator('#cityAccept').click();await image();
+   assert((await state()).rpg.accepted.includes(c.id));
+   await page.locator('#cityInvestigate').click();await image();
+   await page.locator('#cityContractPrepare').click();await image();
+   await page.locator('#cityFight').click();
+   await page.locator('.board').waitFor({timeout:30000});
+   await page.waitForFunction(id=>window.__primeRpgAudit.active()===id,c.id);
+   assert.equal((await state()).rpg.won.length,completed);
+   assert.equal(await settle(c.id,{winner:1,reason:'routing fixture: defeat'}),false);await image();
+   assert.equal(await settle(c.id,{winner:0,status:'incomplete',reason:'routing fixture: timeout'},false),false);
+   const before=await state();
+   assert.equal(await settle(c.id,{winner:0,reason:'routing fixture: victory'}),true);await image();
+   completed++;
+   assert.equal((await state()).totals.balance,before.totals.balance+c.credits);
+   assert.equal((await state()).totals.xp,before.totals.xp+c.xp);
+   assert.equal(await settle(c.id,{winner:0,reason:'routing fixture: duplicate'},false),false);
+   await page.locator('#cityContractBack').click();
+   console.log(JSON.stringify({contract:c.id,engineDuel:result.winner,uiRouting:true,rewardOnce:true}));
+  }
+  const after=await state();
+  assert.equal(after.totals.main,15);assert.equal(after.totals.side,6);
+  assert.equal(after.totals.credits,baseline.totals.credits+config.reduce((n,c)=>n+c.credits,0));
+  await page.locator('[data-city-tab="inventory"]').click();
+  await page.locator('[data-city-buy="kiroshi"]').click();
+  assert.equal((await state()).totals.balance,after.totals.balance-350);
+  assert.equal(await page.locator('[data-city-buy="kiroshi"]').count(),0);
+  await page.locator('[data-city-equip="kiroshi"]').click();
+  assert.equal((await state()).rpg.equipped,'kiroshi');
+  assert(await page.locator('[data-city-card]').count()>=30);
+  await page.locator('[data-city-tab="profile"]').click();
+  assert.equal(await page.locator('.city-rep').count(),5);
+  await page.locator('#citySound').click();
+  const persisted=await state();
+  await ctx.setOffline(false);await page.reload();
+  await page.locator('[data-hq-status]').filter({hasText:'150/150'}).waitFor({timeout:30000});
+  await ctx.setOffline(true);await page.setViewportSize({width:390,height:844});
+  await page.locator('#cityLaunch').click();
+  await page.locator('[data-city-tab="inventory"]').click();
+  assert.deepEqual(await state(),persisted);
+  await page.locator('[data-city-equip="kiroshi"]').click();
+  assert.equal((await state()).rpg.equipped,null);
+  assert.equal(requests,count,'No HQ redownload during RPG routes');
+  console.log(JSON.stringify({status:'PASS',contracts:completed,completedEngineDuels:engineDuels,mainRewards:15,inventory:true,reputation:true,offline:true,saveRecovery:true,scope:'six actual AI-vs-AI simulations plus independent UI reward routing fixtures'}));
+
+ }finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);process.exit(1)});
