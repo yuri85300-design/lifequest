@@ -2371,6 +2371,7 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
   }
   function ensureHQ(){
     if(hqTask)return hqTask;
+    if(artHQ&&Object.keys(PERSONAL_STORY_ART).length===15){reportHQ('ready','Campagne HQ : 150/150 illustrations disponibles hors connexion.');return Promise.resolve(true);}
     hqTask=(async()=>{
       try{
         reportHQ('loading','Vérification des illustrations locales…');
@@ -2785,6 +2786,7 @@ function create(ctx){
   function afterDuelOrHome(){
     const p=store.get('storyCinemaPending283',null),idx=chapters.findIndex(c=>c.id===p?.id);
     if(idx<0||!available(idx))return home();
+    if(root.Native7Gigs&&!root.StoryCinema283.isHQ())return root.StoryCinema283.ensureHQ().then(ok=>ok?afterDuelOrHome():home());
     store.del('storyCinemaPending283');
     return scene(idx,p.phase,()=>chapter(idx));
   }
