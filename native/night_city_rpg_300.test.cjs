@@ -84,6 +84,32 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   const config=await page.evaluate(()=>window.__primeRpgAudit.config());
   assert.equal(config.length,6);assert(config.every(c=>c.valid&&c.cardValid));
   await page.locator('#cityLaunch').click();
+  await page.locator('[data-city-tab="profile"]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-city-art-count]')?.textContent.startsWith('0 '));
+  // Independent synthetic WebP images test the importer, not the artistic quality.
+  const pack=await page.evaluate(async()=>{
+   const canvas=document.createElement('canvas');canvas.width=640;canvas.height=360;
+   const ctx=canvas.getContext('2d'),images=[];
+   for(const [id,color] of [['jackie-brief','#e9aa18'],['watson-arrival','#145a79']]){
+    ctx.fillStyle=color;ctx.fillRect(0,0,640,360);
+    ctx.fillStyle='#141b25';ctx.fillRect(60,90,500,180);
+    const data=canvas.toDataURL('image/webp',.85).split(',')[1];
+    const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+    const sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    images.push({id,mime:'image/webp',width:640,height:360,sha256,data});
+   }
+   return {schema:1,pack:'audit-only',images};
+  });
+  const upload=async(value)=>page.locator('#cityArtFile').setInputFiles({name:'rpg-art.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+  const tampered=JSON.parse(JSON.stringify(pack));tampered.images[1].sha256='0'.repeat(64);
+  await upload(tampered);
+  await page.locator('#cityArtStatus').filter({hasText:'Import refusé'}).waitFor();
+  assert.match(await page.locator('[data-city-art-count]').innerText(),/^0 /,'Tampered pack must not partially install');
+  await upload(pack);
+  await page.locator('#cityArtStatus').filter({hasText:'2 illustration(s) importée(s)'}).waitFor();
+  assert.match(await page.locator('[data-city-art-count]').innerText(),/^2 /);
+  await page.locator('[data-city-tab="map"]').click();
+  assert.equal(await page.locator('.city-hero img').evaluate(async i=>{await i.decode();return i.naturalWidth;}),640);
   assert.equal(await page.locator('[data-city-sector]').count(),15);
   assert.equal(await page.locator('[data-city-sector]:not([disabled])').count(),1);
   assert.equal(await page.locator('[data-city-pin]').count(),15);
@@ -97,6 +123,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('[data-city-tab="contracts"]').click();
   assert.equal(await page.locator('[data-city-contract]:not([disabled])').count(),1);
   await page.locator('[data-city-contract="jackie"]').click();await image();
+  assert.equal(await page.locator('.city-dialogue>.city-picture').getAttribute('data-city-art'),'jackie-brief');
   await page.locator('#cityDecline').click();await image();
   assert.deepEqual((await state()).rpg.declined,['jackie']);
   assert.equal((await state()).totals.balance,0);
@@ -177,6 +204,10 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('[data-hq-status]').filter({hasText:'150/150'}).waitFor({timeout:30000});
   await ctx.setOffline(true);await page.setViewportSize({width:390,height:844});
   await page.locator('#cityLaunch').click();
+  await page.waitForFunction(()=>document.querySelector('.city-hero img')?.naturalWidth===640);
+  await page.locator('[data-city-tab="profile"]').click();
+  assert.match(await page.locator('[data-city-art-count]').innerText(),/^2 /,'HD pack survives reload');
+  await page.locator('[data-city-tab="map"]').click();
   await page.locator('[data-city-pin="10"]').click();
   assert(await page.locator('#cityMapTravel').isEnabled(),'Unlocked district remains available after reload');
   await page.locator('[data-city-tab="inventory"]').click();
@@ -184,7 +215,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('[data-city-equip="kiroshi"]').click();
   assert.equal((await state()).rpg.equipped,null);
   assert.equal(requests,count,'No HQ redownload during RPG routes');
-  console.log(JSON.stringify({status:'PASS',contracts:completed,completedEngineDuels:engineDuels,mainRewards:15,inventory:true,reputation:true,offline:true,saveRecovery:true,interactiveMap:true,rewardPanels:true,branchOptions:12,branchRoutesPlayed:6,scope:'30 fixed-seed AI-vs-AI simulations, at least one actual completed duel per contract, plus independent UI reward routing fixtures'}));
+  console.log(JSON.stringify({status:'PASS',contracts:completed,completedEngineDuels:engineDuels,mainRewards:15,inventory:true,reputation:true,offline:true,saveRecovery:true,interactiveMap:true,rewardPanels:true,artImport:true,artIntegrity:true,artPersistence:true,branchOptions:12,branchRoutesPlayed:6,scope:'30 fixed-seed AI-vs-AI simulations, at least one actual completed duel per contract, plus independent UI reward routing fixtures'}));
 
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
