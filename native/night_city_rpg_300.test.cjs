@@ -82,6 +82,12 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('#cityLaunch').click();
   assert.equal(await page.locator('[data-city-sector]').count(),15);
   assert.equal(await page.locator('[data-city-sector]:not([disabled])').count(),1);
+  assert.equal(await page.locator('[data-city-pin]').count(),15);
+  await page.locator('[data-city-pin="10"]').click();
+  assert.equal(await page.locator('[data-city-pin="10"]').getAttribute('aria-pressed'),'true');
+  assert(await page.locator('#cityMapTravel').isDisabled(),'Locked district must not be entered from map');
+  await page.locator('[data-city-pin="0"]').click();
+  assert(await page.locator('#cityMapTravel').isEnabled());
   await page.locator('[data-city-tab="inventory"]').click();
   assert.equal(await page.locator('[data-city-buy]:disabled').count(),4);
   await page.locator('[data-city-tab="contracts"]').click();
@@ -116,9 +122,13 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    await page.waitForFunction(id=>window.__primeRpgAudit.active()===id,c.id);
    assert.equal((await state()).rpg.won.length,completed);
    assert.equal(await settle(c.id,{winner:1,reason:'routing fixture: defeat'}),false);await image();
+   assert.equal(await page.locator('.city-reward-panel.failure').count(),1);
+   assert.deepEqual(await page.locator('.city-reward-grid strong').allTextContents(),['+0 €$','+0 XP','+0']);
    assert.equal(await settle(c.id,{winner:0,status:'incomplete',reason:'routing fixture: timeout'},false),false);
    const before=await state();
    assert.equal(await settle(c.id,{winner:0,reason:'routing fixture: victory'}),true);await image();
+   assert.equal(await page.locator('.city-reward-panel.success').count(),1);
+   assert.deepEqual(await page.locator('.city-reward-grid strong').allTextContents(),['+'+c.credits+' €$','+'+c.xp+' XP','+1']);
    completed++;
    assert.equal((await state()).totals.balance,before.totals.balance+c.credits);
    assert.equal((await state()).totals.xp,before.totals.xp+c.xp);
@@ -144,12 +154,14 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('[data-hq-status]').filter({hasText:'150/150'}).waitFor({timeout:30000});
   await ctx.setOffline(true);await page.setViewportSize({width:390,height:844});
   await page.locator('#cityLaunch').click();
+  await page.locator('[data-city-pin="10"]').click();
+  assert(await page.locator('#cityMapTravel').isEnabled(),'Unlocked district remains available after reload');
   await page.locator('[data-city-tab="inventory"]').click();
   assert.deepEqual(await state(),persisted);
   await page.locator('[data-city-equip="kiroshi"]').click();
   assert.equal((await state()).rpg.equipped,null);
   assert.equal(requests,count,'No HQ redownload during RPG routes');
-  console.log(JSON.stringify({status:'PASS',contracts:completed,completedEngineDuels:engineDuels,mainRewards:15,inventory:true,reputation:true,offline:true,saveRecovery:true,scope:'30 fixed-seed AI-vs-AI simulations, at least one actual completed duel per contract, plus independent UI reward routing fixtures'}));
+  console.log(JSON.stringify({status:'PASS',contracts:completed,completedEngineDuels:engineDuels,mainRewards:15,inventory:true,reputation:true,offline:true,saveRecovery:true,interactiveMap:true,rewardPanels:true,scope:'30 fixed-seed AI-vs-AI simulations, at least one actual completed duel per contract, plus independent UI reward routing fixtures'}));
 
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
