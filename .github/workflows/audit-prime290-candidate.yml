@@ -8,7 +8,7 @@ on:
       - 'native/prime_v290_runtime.html'
       - 'native/story_consequences_290.test.cjs'
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: prime290-candidate
   cancel-in-progress: true
@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Construire le candidat sans publication
+      - name: Construire le candidat RC1 (sans modifier le canal stable)
         shell: bash
         run: |
           set -euo pipefail
@@ -61,12 +61,54 @@ jobs:
           set -euo pipefail
           node native/novice_qa_agent.cjs /tmp/prime290 /tmp/prime290/novice-report
           node native/novice_qa_rage.cjs /tmp/prime290 /tmp/prime290/novice-rage-report
+      - name: Préparer et publier RC1 uniquement après tous les audits
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, hashlib
+          from pathlib import Path
+          root=Path('/tmp/prime290')
+          stable=json.loads(Path('updates/latest.json').read_text())
+          assert stable['version']=='2.8.9' and stable['version_code']==28009
+          bundle=root/'prime-content-v2.9.0.zip'
+          manifest=json.loads((root/'latest.json').read_text())
+          digest=hashlib.sha256(bundle.read_bytes()).hexdigest()
+          assert digest==manifest['sha256']
+          assert manifest['version']=='2.9.0' and manifest['version_code']==29000
+          bundle.rename(root/'prime-content-v2.9.0-rc1.zip')
+          candidate={
+            'schema':1,'channel':'candidate','version':'2.9.0-rc1',
+            'content_version':'2.9.0','version_code':29000,
+            'url':'https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.0-rc1/prime-content-v2.9.0-rc1.zip',
+            'sha256':digest,'source_commit':__import__('os').environ['GITHUB_SHA'],
+            'automatic_ota':False,'stable_version':stable['version']
+          }
+          (root/'candidate.json').write_text(json.dumps(candidate,indent=2)+'\n')
+          (root/'SHA256SUMS.txt').write_text(digest+'  prime-content-v2.9.0-rc1.zip\n')
+          PY
+          if gh release view prime-content-v2.9.0-rc1 >/dev/null 2>&1; then
+            echo "::error::RC1 existe déjà. Ne pas remplacer ses fichiers ; utiliser un nouveau numéro RC."
+            exit 1
+          fi
+          gh release create prime-content-v2.9.0-rc1 \
+            /tmp/prime290/prime-content-v2.9.0-rc1.zip \
+            /tmp/prime290/candidate.json \
+            /tmp/prime290/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title 'PRIME 2.9.0 RC1 - Conséquences narratives' \
+            --notes 'Version candidate : 30 conséquences, journal des décisions, dialogues persistants. Audits du scénario, 30 routes hors connexion, NOVICE et NOVICE RAGE requis avant publication. Archive de contenu, pas un APK. Le manifeste OTA stable reste en 2.8.9 ; le canal de test ne s’installe pas automatiquement.'
       - name: Conserver les preuves du candidat
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: prime290-candidate-evidence
           path: |
+            /tmp/prime290/candidate.json
+            /tmp/prime290/SHA256SUMS.txt
+            /tmp/prime290/prime-content-v2.9.0-rc1.zip
             /tmp/prime290/story-validation.json
             /tmp/prime290/full-result.json
             /tmp/prime290/full-audit/
