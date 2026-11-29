@@ -1,0 +1,94 @@
+name: PRIME 3.0.0 - Audit RPG Night City
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/audit-prime300-candidate.yml'
+      - 'native/prime_v300_runtime.html'
+      - 'native/story_consequences_290.test.cjs'
+      - 'native/night_city_rpg_300.test.cjs'
+permissions:
+  contents: read
+concurrency:
+  group: prime300-candidate
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire le RPG candidat et comparer le moteur octet par octet
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 native/build_ota_content.py --source native/prime_v300_runtime.html --version 3.0.0 --version-code 30000 --out /tmp/prime300
+          cmp native/engine.js /tmp/prime300/engine.js
+          echo "MOTEUR_INCHANGE=PASS"
+      - name: Vérifier les ressources HQ originales
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd updates/story-hq
+          echo 'aa34ac0094efc8125aff7279aeca6d6e7db5c9679f38d4b4de11967bbd2f455c  prime-story-hq-01.bin' | sha256sum -c -
+          echo '2a0713d7c04a436e53c8110a50f7fbfa23307ba4f790bef2c2f534c759933524  prime-story-hq-02.bin' | sha256sum -c -
+      - name: Installer Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1 axe-core@4.10.3
+          npx playwright install --with-deps chromium
+      - name: Audit du scénario et des 150 cartes
+        shell: bash
+        run: |
+          set -euo pipefail
+          node native/story_campaign_285.test.cjs /tmp/prime300 | tee /tmp/prime300/story-validation.json
+          node native/story_full_audit_285.cjs /tmp/prime300 /tmp/prime300/full-audit | tee /tmp/prime300/full-result.json
+          grep -Fq '"status": "PASS"' /tmp/prime300/story-validation.json
+          grep -Fq '"status": "PASS"' /tmp/prime300/full-result.json
+      - name: Audit des conséquences persistantes sur 30 routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check native/story_consequences_290.test.cjs
+          node native/story_consequences_290.test.cjs /tmp/prime300 updates/story-hq | tee /tmp/prime300/consequences.jsonl
+          grep -Fq '"status":"PASS"' /tmp/prime300/consequences.jsonl
+      - name: Auditer les six contrats RPG et la progression
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check native/night_city_rpg_300.test.cjs
+          node native/night_city_rpg_300.test.cjs /tmp/prime300 updates/story-hq | tee /tmp/prime300/rpg.jsonl
+          grep -Fq '"status":"PASS"' /tmp/prime300/rpg.jsonl
+      - name: Auditer les ressources, paiements et 200 duels de validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          node native/action_ledger_288.test.cjs /tmp/prime300 | tee /tmp/prime300/action-ledger.json
+          grep -Fq '"status":"PASS"' /tmp/prime300/action-ledger.json
+      - name: Audit NOVICE et NOVICE RAGE
+        shell: bash
+        env:
+          NOVICE_TARGET_VERSION: '3.0.0'
+          RAGE_SEED: '278001'
+          RAGE_ACTIONS: '55'
+        run: |
+          set -euo pipefail
+          node native/novice_qa_agent.cjs /tmp/prime300 /tmp/prime300/novice-report
+          node native/novice_qa_rage.cjs /tmp/prime300 /tmp/prime300/novice-rage-report
+      - name: Conserver les preuves du candidat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prime300-candidate-evidence
+          path: |
+            /tmp/prime300/rpg.jsonl
+            /tmp/prime300/action-ledger.json
+            /tmp/prime300/prime-content-v3.0.0.zip
+            /tmp/prime300/latest.json
+            /tmp/prime300/story-validation.json
+            /tmp/prime300/full-result.json
+            /tmp/prime300/full-audit/
+            /tmp/prime300/consequences.jsonl
+            /tmp/prime300/novice-report/
+            /tmp/prime300/novice-rage-report/
+          if-no-files-found: warn
