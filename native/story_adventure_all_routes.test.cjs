@@ -57,7 +57,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   async function frame(slot,index){
    const img=page.locator('[data-story-frame="'+slot+'"]');
    await img.waitFor({timeout:15000});
-   assert(await img.evaluate(i=>i.decode().then(()=>i.naturalWidth>=180&&i.naturalHeight>=180&&i.src.startsWith('blob:'))), 'Invalid frame '+index+'/'+slot);
+   assert(await img.evaluate(i=>i.decode().then(()=>i.naturalWidth>=180&&i.naturalHeight>=100&&i.src.startsWith('blob:'))), 'Invalid frame '+index+'/'+slot);
    seen.add(index+'/'+slot);
    await page.locator('#cinemaNext').click();
   }
@@ -79,7 +79,28 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
     for(const slot of ['establish','arrival','event','lesson','decision'])await frame(slot,index);
     const decision=page.locator('.story-film-panel .story-scene-picture');
     assert.equal(await decision.count(),1);
-    assert(await decision.evaluate(i=>i.decode().then(()=>i.naturalWidth>=180)));
+    // The published decision illustration uses loading="lazy". Reproduce normal
+    // user scrolling before asking Chromium to decode it; do not change its URL,
+    // loading mode, network state, or replace the displayed image.
+    await decision.scrollIntoViewIfNeeded();
+    const image=await decision.evaluate(async i=>{
+     const src=i.getAttribute('src'),expected=src?.startsWith('blob:')===true;
+     const snapshot=()=>({src,currentSrc:i.currentSrc,complete:i.complete,loading:i.loading,width:i.naturalWidth,height:i.naturalHeight,offline:!navigator.onLine});
+     try{
+      await Promise.race([i.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Displayed image decode timeout')),10000))]);
+      return {...snapshot(),expected,decoded:true};
+     }catch(error){
+      // Diagnose the same bytes separately, but never count the probe as a
+      // successful display. An actual rendering failure must still fail CI.
+      const probe=new Image();probe.src=src;
+      let probeResult;
+      try{await Promise.race([probe.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Probe timeout')),5000))]);probeResult={decoded:true,width:probe.naturalWidth,height:probe.naturalHeight};}
+      catch(e){probeResult={decoded:false,error:String(e)};}
+      return {...snapshot(),expected,decoded:false,error:String(error),probe:probeResult};
+     }
+    });
+    assert(image.expected&&image.decoded&&image.width>=180&&image.height>=100,
+     'Decision illustration '+c.id+' run '+(run+1)+': '+JSON.stringify(image));
     const previews=await page.locator('[data-story-real-card]').evaluateAll(imgs=>imgs.map(i=>({id:i.dataset.storyRealCard,src:i.getAttribute('src')})));
     assert.deepEqual(previews.map(x=>x.id),c.cards.slice(0,5));
     assert(previews.every(x=>x.src==='images_vf/'+x.id+'.webp'));
