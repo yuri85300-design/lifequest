@@ -6572,6 +6572,8 @@ const ActionLedger=(()=>{
     if(!Array.isArray(g.s.actionLedger))g.s.actionLedger=[];
     if(!Number.isSafeInteger(g.s.actionSeq))g.s.actionSeq=0;
     g.s.actionId=g.s.actionId||Date.now()+'-'+Math.random().toString(36).slice(2);
+    const clone=g.clone;
+    g.clone=function(...args){const ledger=this.s.actionLedger;delete this.s.actionLedger;try{return clone.apply(this,args);}finally{this.s.actionLedger=ledger;}};
     const pay=g.pay;
     g.pay=async function(i,n,exclude=[],prefer=null){
       const before=snapshot(this,i),eligible=this.payers(i,exclude);
@@ -6644,7 +6646,7 @@ const JournalEvolution={
   async run(){
     if(this.running||S.training||!S.learningEnabled||!S.forgeAuto||NightmareAuto.running||S.forgeCancel||S.game&&S.game.s.phase!=='over')return;
     const data=ActionLedger.summaries(),last=store.get('journalEvolutionV288',null);
-    if(data.length<3||last?.lastId===data[data.length-1]?.id)return;
+    if(data.length<3||last?.lastId===data[data.length-1]?.id&&!['cancelled','error','testing'].includes(last.status))return;
     const base=S.brain,inc=AdaptiveAI.normalize(base.weights),cand=ActionLedger.candidate(inc,data.slice(-12));
     if(!cand)return;
     const decks=Object.values(PRESETS).filter(d=>validateDeck(d).length===0),plans=window.AIPlanChampion(),seed=forgeSeed();
@@ -7257,7 +7259,7 @@ const TacticalWorker = (()=>{
     if(!await boot() || !ready || !worker){S.aiStats.fallback++;S.aiStats.last='Worker indisponible : politique rapide';return null;}
     const packet={id:++seq,method,level:S.level,side:i,
       // The log does not affect the search; avoid cloning a 400-entry history.
-      state:{...g.s,log:[]},actions,attack,
+      state:{...g.s,log:[],actionLedger:[]},actions,attack,
       weights:S.brain?.weights,plans:S.brain?.plans,
       session:S.learningEnabled?S.duelLearner:null,
       memory:S.learningEnabled?S.rivalMemory:null};
