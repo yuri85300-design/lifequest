@@ -1927,6 +1927,20 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
 .city-dialogue>.city-picture{object-fit:cover;align-self:stretch;min-height:180px;height:100%;max-height:none}
 .city-hero>.city-picture{object-fit:cover;height:100%;min-height:180px}
 @media(max-width:600px) and (orientation:portrait){.city-dialogue>.city-picture,.city-hero>.city-picture{height:auto;min-height:0}}
+.city-contract-screen .city-scroll{max-width:1440px}
+.city-scene-toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.city-scene-toolbar>span{flex:1;min-width:130px;font-size:12px;font-weight:900;letter-spacing:.06em;color:#8ce6ee}
+.city-scene-toolbar .btn{min-height:36px;font-size:12px;padding:5px 10px}
+.city-scene-progress{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-bottom:8px}
+.city-scene-progress span{min-width:0;display:grid;gap:3px;background:#101c2b;border-top:2px solid #345260;padding:5px 3px;text-align:center;font-size:clamp(9px,2vw,13px);color:#91abb9;overflow-wrap:anywhere}
+.city-scene-progress i{font-style:normal;font-weight:900}
+.city-scene-progress .past{border-color:#59c9ba;color:#bcece5}
+.city-scene-progress .current{border-color:#ffe155;background:#282c25;color:#ffe155;font-weight:900}
+.city-dialogue.art-focus{grid-template-columns:1fr}
+.city-dialogue.art-focus>.city-picture{width:100%;height:auto;max-height:none;min-height:0;aspect-ratio:16/9;object-fit:contain}
+.city-dialogue.art-focus .city-dialogue-copy{border-left:0;border-top:2px solid #286a83}
+@media(orientation:landscape) and (min-width:650px){.city-contract-screen .city-dialogue:not(.art-focus){grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}.city-contract-screen .city-dialogue:not(.art-focus)>.city-picture{height:auto;min-height:230px;max-height:76vh;position:sticky;top:0;object-fit:cover}}
+@media(prefers-reduced-motion:no-preference){.city-contract-screen .city-picture{animation:cityVisualIn .35s ease-out}@keyframes cityVisualIn{from{opacity:.5}to{opacity:1}}}
 </style></head>
 <body><div id="app"></div>
 <script>
@@ -8200,6 +8214,7 @@ function mount(html) {
   closeSheet();
   app.querySelectorAll('.choice-peek-shield').forEach(el=>el.remove());
   // All update actions live inside a Menu, never as a floating footer.
+  if(app.querySelector('.city-screen'))CityAmbience.stop();
   app.innerHTML = html;
 }
 function topbar(title, back = 'home') { return `<div class="topbar"><button class="iconbtn" data-nav="${back}" aria-label="Retour">${ICON.back}</button><h2>${esc(title)}</h2><button type="button" class="iconbtn prime-top-menu" data-open-home-menu aria-label="Menu et mises à jour" aria-haspopup="dialog">${ICON.menu}</button></div>`; }
@@ -8391,16 +8406,67 @@ function cityScreen(tab='map'){
  app.querySelectorAll('[data-city-buy]').forEach(b=>b.onclick=()=>{if(NightCityRPG.buy(b.dataset.cityBuy,state))cityScreen('inventory');});
  app.querySelectorAll('[data-city-equip]').forEach(b=>b.onclick=()=>{NightCityRPG.equip(x.equipped===b.dataset.cityEquip?null:b.dataset.cityEquip);cityScreen('inventory');});
  app.querySelectorAll('[data-city-card]').forEach(b=>b.onclick=()=>showCard(b.dataset.cityCard));
- app.querySelector('#citySound')?.addEventListener('click',()=>{NightCityRPG.sound();if(NightCityRPG.read().sound)cityChime();cityScreen('profile');});
+ app.querySelector('#citySound')?.addEventListener('click',()=>{NightCityRPG.sound();cityScreen('profile');});
  app.querySelector('#cityExport')?.addEventListener('click',()=>downloadPrimeJson('night-city-rpg.json',{rpg:x,story:state,totals:t}));
  app.querySelector('#cityArtFile')?.addEventListener('change',async e=>{const input=e.currentTarget,file=input.files?.[0],status=app.querySelector('#cityArtStatus');if(!file)return;input.disabled=true;status.textContent='Vérification des illustrations…';try{const count=await CityArt.importPack(file);if(status.isConnected){status.textContent=count+' illustration(s) importée(s).';app.querySelector('[data-city-art-count]').textContent=CityArt.count()+' scène(s) personnalisée(s) stockée(s) hors connexion.';}}catch(err){if(status.isConnected)status.textContent='Import refusé : '+err.message;}finally{input.disabled=false;input.value='';}});
  const view=app.querySelector('.city-screen');
  if(!CityArt.ready())CityArt.load().then(ok=>{if(ok&&view?.isConnected)cityScreen(tab);});
  if(window.Native7Gigs&&!window.StoryCinema283.isHQ())window.StoryCinema283.ensureHQ().then(ok=>{if(ok&&view?.isConnected)cityScreen(tab);});
+ if(NightCityRPG.read().sound)CityAmbience.play('city',tab);
 }
-function cityChime(){
- if(!NightCityRPG.read().sound)return;
- try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const c=new AC(),g=c.createGain();g.connect(c.destination);g.gain.setValueAtTime(.0001,c.currentTime);g.gain.exponentialRampToValueAtTime(.035,c.currentTime+.15);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+1.5);for(const [n,f] of [55,82.41,130.81].entries()){const o=c.createOscillator();o.type='sine';o.frequency.value=f;o.connect(g);o.start(c.currentTime+n*.1);o.stop(c.currentTime+1.55);}setTimeout(()=>c.close().catch(()=>{}),1800);}catch(_){}
+// Local, optional procedural ambience. No audio assets, network or game RNG.
+const CityAmbience=(()=>{
+ let ctx=null,session=null,serial=0;
+ const presets={
+  city:[55,82.41,110,220,340],jackie:[55,73.42,110,140,410],rogue:[65.41,98,130.81,90,280],
+  regina:[49,73.42,98,180,550],netwatch:[41.2,61.74,82.41,70,820],
+  panam:[55,82.41,146.83,55,210],final:[36.71,55,73.42,95,360]
+ };
+ function stop(){
+  ++serial;const old=session;session=null;if(!old)return;
+  try{const t=ctx.currentTime;old.master.gain.cancelScheduledValues(t);old.master.gain.setTargetAtTime(0,t,.035);
+   old.sources.forEach(o=>{try{o.stop(t+.18);}catch(_){}});
+   setTimeout(()=>old.nodes.forEach(n=>{try{n.disconnect();}catch(_){}}),240);
+  }catch(_){}
+ }
+ async function play(id='city',phase='brief'){
+  stop();if(!NightCityRPG.read().sound||document.hidden)return false;
+  const token=serial;
+  try{
+   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
+   if(!ctx||ctx.state==='closed')ctx=new AC();
+   if(ctx.state!=='running')await ctx.resume();
+   if(token!==serial||!NightCityRPG.read().sound||document.hidden)return false;
+   const [low,mid,high,noiseHz,cut]=presets[id]||presets.city,t=ctx.currentTime;
+   const master=ctx.createGain();master.gain.setValueAtTime(0,t);master.gain.linearRampToValueAtTime(.045,t+.7);master.connect(ctx.destination);
+   const sources=[],nodes=[master];
+   session={id,phase,master,sources,nodes};
+   function tone(freq,volume,type='sine'){
+    const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=freq;g.gain.value=volume;o.connect(g);g.connect(master);o.start(t);sources.push(o);nodes.push(o,g);return g;
+   }
+   tone(low,.23);tone(mid,.11);tone(phase==='loss'?high*.94:high,.055,'triangle');
+   const len=ctx.sampleRate*2,b=ctx.createBuffer(1,len,ctx.sampleRate),arr=b.getChannelData(0);let seed=29791,prev=0;
+   for(let i=0;i<len;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;prev=.92*prev+.08*(seed/4294967296*2-1);arr[i]=prev;}
+   // Fade at the loop boundary to avoid audible clicks.
+   for(let i=0;i<256;i++){arr[i]*=i/256;arr[len-1-i]*=i/256;}
+   const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),ng=ctx.createGain();n.buffer=b;n.loop=true;f.type='bandpass';f.frequency.value=noiseHz;f.Q.value=.6;ng.gain.value=.45;n.connect(f);f.connect(ng);ng.connect(master);n.start(t);sources.push(n);nodes.push(n,f,ng);
+   const pulse=ctx.createOscillator(),pg=ctx.createGain(),filter=ctx.createBiquadFilter();
+   pulse.type='sine';pulse.frequency.value=phase==='launch'?.75:phase==='loss'?.2:.12;pg.gain.value=.07;pulse.connect(pg);pg.connect(ng.gain);pulse.start(t);sources.push(pulse);nodes.push(pulse,pg,filter);
+   // Brief tonal cue for an outcome, distinct from the continuous atmosphere.
+   if(phase==='win'||phase==='loss'){
+    const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(high,t);o.frequency.linearRampToValueAtTime(phase==='win'?high*1.5:high*.65,t+.8);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.14,t+.1);g.gain.linearRampToValueAtTime(0,t+1);o.connect(g);g.connect(master);o.start(t);o.stop(t+1.05);sources.push(o);nodes.push(o,g);
+   }
+   return true;
+  }catch(_){stop();return false;}
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+ window.addEventListener('pagehide',stop);
+ return {play,stop,active:()=>session?{id:session.id,phase:session.phase}:null};
+})();
+function citySceneMeta(phase,won){
+ const steps=['brief','accept','investigate','reaction','launch','win'],labels=['Contact','Contrat','Enquête','Décision','Duel','Rapport'];
+ const index=won||phase==='loss'?5:phase==='decline'?1:Math.max(0,steps.indexOf(phase));
+ return '<div class="city-scene-progress" aria-label="Étapes du contrat">'+labels.map((label,i)=>'<span class="'+(i===index?'current':i<index?'past':'future')+'" '+(i===index?'aria-current="step"':'')+'><i>'+String(i+1).padStart(2,'0')+'</i>'+esc(label)+'</span>').join('')+'</div>';
 }
 function cityContract(id,phase='brief'){
  const c=NightCityRPG.lookup(id),story=storyController(),state=story.read(),x=NightCityRPG.read();if(!NightCityRPG.canAccess(c,state))return cityScreen('contracts');
@@ -8414,10 +8480,12 @@ function cityContract(id,phase='brief'){
  const choices=phase==='investigate'&&!route?'<div class="city-branch"><h3>'+esc(branch.question)+'</h3>'+branch.options.map((o,i)=>'<button class="btn '+(i===0?'primary':'ghost')+'" data-city-route="'+i+'">'+esc(o.label)+'</button>').join('')+'</div>':'';
 
  const buttons=won?'<button class="btn primary" id="cityContractBack">Retour aux contrats</button>':phase==='launch'?'<button class="btn primary" id="cityFight">Lancer le duel</button><button class="btn ghost" id="cityContractBack">Plus tard</button>':phase==='decline'?'<button class="btn primary" id="cityContractBack">Retour aux contrats</button>':(x.accepted.includes(id)?((phase==='investigate'||phase==='reaction')?(route?'<button class="btn primary" id="cityContractPrepare">Préparer le duel</button>':choices):'<button class="btn primary" id="cityInvestigate">Inspecter les lieux</button>'):'<button class="btn primary" id="cityAccept">Accepter le contrat</button>')+'<button class="btn ghost" id="cityDecline">Refuser / reporter</button><button class="btn ghost" id="cityContractBack">Retour</button>';
- mount('<div class="screen city-screen">'+topbar(c.title,'city')+'<div class="scroll pad city-scroll"><section class="city-dialogue">'+(src?'<img class="city-picture" data-city-art="'+esc(custom?artKey:'campaign-fallback')+'" src="'+esc(src)+'" alt="'+esc(c.place)+'">':window.StoryCinema283.svgCity(c.place,c.chapter))+'<div class="city-dialogue-copy" data-city-phase="'+esc(phase)+'">'+(portrait?'<img class="city-portrait" src="'+esc(portrait)+'" alt="'+esc(c.npc)+'">':'')+'<small>'+esc(c.place)+'</small><h2>'+esc(c.npc)+'</h2>'+intel+'<p class="city-dialogue-text">'+esc(text)+'</p>'+(won||phase==='loss'?cityRewardHTML(c.credits,c.xp,1,won):'<p class="city-reward">CONTRAT : '+c.credits+' €$ RPG · '+c.xp+' XP</p>')+buttons+'</div></section></div></div>');
+ mount('<div class="screen city-screen city-contract-screen">'+topbar(c.title,'city')+'<div class="scroll pad city-scroll"><div class="city-scene-toolbar"><span>CONTRAT // '+esc(c.title)+'</span><button class="btn ghost" id="cityArtView" aria-pressed="false">Agrandir l’illustration</button><button class="btn ghost" id="citySceneSound" aria-pressed="'+x.sound+'">Son : '+(x.sound?'actif':'coupé')+'</button></div>'+citySceneMeta(phase,won)+'<section class="city-dialogue">'+(src?'<img class="city-picture" data-city-art="'+esc(custom?artKey:'campaign-fallback')+'" src="'+esc(src)+'" alt="'+esc(c.place)+'">':window.StoryCinema283.svgCity(c.place,c.chapter))+'<div class="city-dialogue-copy" data-city-phase="'+esc(phase)+'">'+(portrait?'<img class="city-portrait" src="'+esc(portrait)+'" alt="'+esc(c.npc)+'">':'')+'<small>'+esc(c.place)+'</small><h2>'+esc(c.npc)+'</h2>'+intel+'<p class="city-dialogue-text">'+esc(text)+'</p>'+(won||phase==='loss'?cityRewardHTML(c.credits,c.xp,1,won):'<p class="city-reward">CONTRAT : '+c.credits+' €$ RPG · '+c.xp+' XP</p>')+buttons+'</div></section></div></div>');
  const contractView=app.querySelector('.city-screen');
  if(!CityArt.ready())CityArt.load().then(ok=>{if(ok&&contractView?.isConnected)cityContract(id,phase);});
- cityChime();
+ if(x.sound)CityAmbience.play(id,won?'win':phase);
+ app.querySelector('#cityArtView')?.addEventListener('click',e=>{const b=e.currentTarget,p=app.querySelector('.city-dialogue'),expanded=p.classList.toggle('art-focus');b.setAttribute('aria-pressed',String(expanded));b.textContent=expanded?'Réduire l’illustration':'Agrandir l’illustration';});
+ app.querySelector('#citySceneSound')?.addEventListener('click',e=>{const b=e.currentTarget;if(!NightCityRPG.sound())return;const enabled=NightCityRPG.read().sound;b.setAttribute('aria-pressed',String(enabled));b.textContent='Son : '+(enabled?'actif':'coupé');if(enabled)CityAmbience.play(id,won?'win':phase);else CityAmbience.stop();});
  app.querySelector('#cityAccept')?.addEventListener('click',()=>{if(NightCityRPG.decide(id,true,state))cityContract(id,'accept');});
  app.querySelector('#cityDecline')?.addEventListener('click',()=>{if(NightCityRPG.decide(id,false,state))cityContract(id,'decline');});
  app.querySelectorAll('[data-city-route]').forEach(b=>b.onclick=()=>{if(NightCityRPG.route(id,+b.dataset.cityRoute,state))cityContract(id,'reaction');});
