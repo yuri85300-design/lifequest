@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 28005,
-  "version": "2.8.5",
+  "version_code": 28006,
+  "version": "2.8.6",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.8.5/prime-content-v2.8.5.zip",
-  "sha256": "a96ca8f6d0c31975dd0fd6b7ff9793aad05e0d628ba8411413c08dd69d5669b9",
-  "notes": "Import local du pack de campagne hors connexion. Illustrations et moteur des cartes inchangés. Pack personnel séparé."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.8.6/prime-content-v2.8.6.zip",
+  "sha256": "a5f959cde5072279506dbf4f3d237f998eb587da209722ed27f48744ad1a0876",
+  "notes": "Installation ZIP HQ sans perte via Menu, compatible avec le lanceur actuel. Cartes et sauvegardes conservées."
 }
