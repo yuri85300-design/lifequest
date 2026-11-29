@@ -159,3 +159,28 @@ node native/extract_engine.cjs --check && cmp native/engine.js /tmp/prime275/eng
 CHAOS_GAMES=5000 PRIME_ENGINE_PATH=/tmp/prime275/engine.js node native/audit_275_chaos.cjs
 UI_DUELS=3 node native/ui_full_duel_275.cjs /tmp/prime275 index.html    # nécessite playwright
 ```
+
+## 2.8.8 — correctifs de l'audit de 2.8.7
+
+Audit de 2.8.7 : les 42 contrôles locaux (règles, oracles 359, cycle de vie 150, chaos 3000, éditeur, brouillons,
+collection, laboratoire, UI, campagne, HQ, NOVICE, NOVICE RAGE) passent. Défauts réels trouvés :
+
+1. **CI : d'anciens workflows de publication se relançaient à chaque push sur `main`.** Le commit 0c7fe57 en a
+   relancé ~17 : 15 ont échoué, et `publish-prime282-ota` a réussi et **recréé l'archive déjà publiée
+   `prime-content-v2.8.2.zip`** (aucune garde de remplacement dans ce workflow). Correctif : 67 workflows
+   historiques (publish-*, android-ota-*, android-smoke-prime*, audit-officiel-*, build-prime2xx, preflight
+   anciens, story-*) passent en `workflow_dispatch` seul ; `publish-prime288-ota` (avec garde de remplacement)
+   et `prime288-preflight` (contrôle de PR, sans publication) les remplacent.
+2. **Garde moteur épinglée sur un vieux runtime.** `extract_engine.cjs` visait `prime_v279` alors que 2.8.7 est
+   publié : un moteur modifié dans un runtime récent n'aurait pas été détecté. Il choisit désormais le runtime le
+   plus récent. Test : `version_consistency_288.cjs`.
+3. **Version affichée incohérente.** Le laboratoire NIGHTMARE affichait « PRIME 2.7.8 ». Une seule constante
+   `PRIME_VERSION` alimente menu, pied de page et laboratoire.
+4. **Mise à jour sans perte de données vérifiée** (`upgrade_data_288.cjs`) : 2.7.8 → 2.8.8 sur la même origine,
+   deck perso, brouillon, collection, decks et réglages NIGHTMARE, choix de préparation et duel sauvegardé
+   conservés à l'identique et utilisables.
+
+Constats sans correction de code : les 9 « contrôles non cliquables » de NOVICE RAGE sont une course du banc
+d'essai (clic sur Campagne pendant le montage asynchrone du cinéma), pas un défaut du jeu ; démarrage à CPU ×4
+≈ +170 ms vs 2.7.8 (700 vs 532 ms) ; sur Android la campagne reste bloquée tant que les images HQ ne sont pas
+téléchargées (choix de conception). Aucun test sur appareil Android physique.

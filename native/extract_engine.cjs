@@ -12,7 +12,10 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const root=__dirname;
-const RELEASE_RUNTIME=process.env.PRIME_RUNTIME||'prime_v279_runtime.html';
+// Default = the highest prime_vNNN_runtime.html present, so the engine guard can never silently
+// check an old release again (it pointed at v279 while v287 was published).
+const latestRuntime=()=>fs.readdirSync(root).map(f=>(/^prime_v(\d+)_runtime\.html$/.exec(f)||[])).filter(m=>m[1]).sort((a,b)=>+b[1]-+a[1])[0][0];
+const RELEASE_RUNTIME=process.env.PRIME_RUNTIME||latestRuntime();
 const html=fs.readFileSync(path.join(root,RELEASE_RUNTIME),'utf8');
 const START='/* Android: exporting JSON via the system document picker';
 const END='// ============================================================================\n//  SEPT GIGS — interface';

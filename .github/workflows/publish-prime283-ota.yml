@@ -1,42 +1,7 @@
 name: 'PRIME OTA 2.8.3 - Cinematiques et dialogues entre les duels'
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/publish-prime283-ota.yml'
-      - 'native/prime_v283_runtime.html'
-      - 'native/story_campaign_283.cjs'
-      - 'native/story_ui_283.cjs'
-      - 'native/story_campaign_283.test.cjs'
-      - 'native/story_full_audit_283.cjs'
-      - 'native/home_cinematic_282.css'
-      - 'native/story_cinema_283.cjs'
-      - 'native/story_cinema_283.css'
-      - 'native/collection_advisor.cjs'
-      - 'native/novice_qa_agent.cjs'
-      - 'native/novice_qa_rage.cjs'
-      - 'native/audit_271.cjs'
-      - 'native/audit_271_puzzles.cjs'
-      - 'native/audit_271_ai.cjs'
-      - 'native/audit_272.cjs'
-      - 'native/audit_261.cjs'
-      - 'native/audit_262.cjs'
-      - 'native/audit_263.cjs'
-      - 'native/audit_270.cjs'
-      - 'native/audit_271_ai.cjs'
-      - 'native/audit_271_puzzles.cjs'
-      - 'native/ota_manifest_guard.py'
-      - 'native/audit_ota_guard.py'
-      - 'multiplayer/protocol.mjs'
-      - 'multiplayer/protocol.test.mjs'
-      - 'native/audit_257.cjs'
-      - 'native/build_ota_content.py'
-      - 'native/engine.js'
-      - 'native/extract_engine.cjs'
-      - 'native/audit_275_chaos.cjs'
-      - 'native/deck_editor_276.cjs'
-      - 'native/deck_drafts_277.cjs'
-      - 'native/collection_layout_278.cjs'
+  # Manual only since 2.8.8: an old release workflow must never re-run on a push to main
+  # (it could re-create or overwrite an already published release asset).
   workflow_dispatch:
 permissions:
   contents: write

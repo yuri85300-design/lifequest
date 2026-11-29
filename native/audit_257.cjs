@@ -28,7 +28,7 @@ const {window,document}=parseHTML('<html><body><div id="app"></div></body></html
 const app=document.querySelector('#app');
 let updates=0, archive=null, notices=[], hqBinds=0, hqStarts=0;
 const S={sheet:null,myDeck:'deck1',learningEnabled:true,rivalMemory:{total:4},brain:{matches:0}};
-const ctx={window,document,app,S,console,setTimeout,clearTimeout,
+const ctx={window,document,app,S,console,setTimeout,clearTimeout,PRIME_VERSION:(html.match(/const PRIME_VERSION = '([^']+)'/)||[,'0'])[1],
   closeSheet(){if(S.sheet){S.sheet.remove();S.sheet=null;}},
   toast(s){notices.push(s);},
   openSheet(text){
