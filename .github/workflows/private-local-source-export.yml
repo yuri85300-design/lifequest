@@ -1,0 +1,23 @@
+name: Export du code existant pour tests locaux
+on:
+  push:
+    paths: ['.github/workflows/private-local-source-export.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: existing-runtime-local-test
+          path: |
+            native/prime_v284_runtime.html
+            native/build_ota_content.py
+            native/engine.js
+            native/story_campaign_282.cjs
+            native/story_cinema_283.cjs
+            native/story_ui_283.cjs
+          retention-days: 1
