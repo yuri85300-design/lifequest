@@ -180,7 +180,12 @@ collection, laboratoire, UI, campagne, HQ, NOVICE, NOVICE RAGE) passent. Défaut
    deck perso, brouillon, collection, decks et réglages NIGHTMARE, choix de préparation et duel sauvegardé
    conservés à l'identique et utilisables.
 
-Constats sans correction de code : les 9 « contrôles non cliquables » de NOVICE RAGE sont une course du banc
-d'essai (clic sur Campagne pendant le montage asynchrone du cinéma), pas un défaut du jeu ; démarrage à CPU ×4
+5. **Banc NOVICE RAGE fiabilisé** : ses 9 « contrôles non cliquables » étaient une course du banc (clic sur
+   Campagne pendant le montage asynchrone du cinéma) ; il ne signale plus une cible remplacée par un changement
+   d'écran. Une fois le bruit retiré, un vrai défaut est apparu et est corrigé : le champ « Importer le pack
+   personnel » de la campagne faisait 21 px de haut sur petit écran (cible tactile < 32 px), maintenant 44 px.
+   NOVICE RAGE : 0 défaut.
+
+Constats sans correction de code : démarrage à CPU ×4
 ≈ +170 ms vs 2.7.8 (700 vs 532 ms) ; sur Android la campagne reste bloquée tant que les images HQ ne sont pas
 téléchargées (choix de conception). Aucun test sur appareil Android physique.

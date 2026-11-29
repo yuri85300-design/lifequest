@@ -356,6 +356,12 @@ async function randomWalk(page){
       record('RANDOM '+(i+1)+' CLICK '+pick.key,pick.title);
       try{await page.locator(pick.selector).click({timeout:2500});}
       catch(e){
+        // Race, not a defect: a previous click (e.g. Campagne) mounts its screen asynchronously, so the control
+        // we picked from the old screen may be replaced or covered by the time we click it. Only report a control
+        // that is STILL attached and visible on an unchanged screen.
+        await page.waitForTimeout(700);
+        const stillThere=await page.locator(pick.selector).count()>0&&await page.locator(pick.selector).first().isVisible().catch(()=>false);
+        if(!stillThere){record('RANDOM '+(i+1)+' target replaced by screen change',pick.key);await home(page);continue;}
         // This is a real, uniquely identified on-screen target; keep the
         // evidence instead of reporting a duplicated-selector false positive.
         finding('minor','Unclickable visible control '+pick.key,e.message,pick.selector);
