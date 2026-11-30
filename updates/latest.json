@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29001,
-  "version": "2.9.1",
+  "version_code": 29002,
+  "version": "2.9.2",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.1/prime-content-v2.9.1.zip",
-  "sha256": "9cf327dc9e2c1c324a43ce673f366aac219a540ec14909a1a204a25639795534",
-  "notes": "Correctifs de l audit : version affichée, champ d import de la campagne agrandi, garde moteur et publication. Moteur, sauvegardes et illustrations conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.2/prime-content-v2.9.2.zip",
+  "sha256": "92bf08e6f8c0e78bc7b9fba9ea2bc03f6c665400ac820fcf0d939a390008719a",
+  "notes": "Effets en attente lisibles : nom français et texte de chaque effet, liste de choix correctement mise en page. Règles, sauvegardes et illustrations conservées."
 }
