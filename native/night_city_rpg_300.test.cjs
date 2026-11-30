@@ -189,17 +189,17 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('.topbar [data-nav="story"]').click();
   await page.locator('.topbar [data-nav="home"]').click();
   await page.locator('#cityLaunch').waitFor();
-  // Synthetic, decodable H.264 fixture only exercises the film reader; the
+  // Synthetic, decodable VP8/WebM fixture only exercises the film reader; the
   // personal production artwork is intentionally not part of the public repo.
-  const clipPath=path.join(root,'film-fixture.mp4');
-  require('child_process').execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=0x163d4d:s=640x360:r=24:d=1.5','-an','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart',clipPath]);
+  const clipPath=path.join(root,'film-fixture.webm');
+  require('child_process').execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=0x163d4d:s=640x360:r=24:d=1.5','-an','-c:v','libvpx','-b:v','500k','-pix_fmt','yuv420p',clipPath]);
   const clip=fs.readFileSync(clipPath).toString('base64');fs.unlinkSync(clipPath);
   const film=await page.evaluate(video=>{
    const canvas=document.createElement('canvas');canvas.width=640;canvas.height=360;
    const g=canvas.getContext('2d'),frames={};
    for(const [i,slot] of ['establish','arrival','event','lesson','decision','pre_duel','choice_a','choice_b','win','loss'].entries()){
     g.fillStyle='hsl('+i*29+',45%,25%)';g.fillRect(0,0,640,360);g.fillStyle='#aadddd';g.fillRect(30+i*8,50,220,80);
-    frames[slot]={video,poster:canvas.toDataURL('image/webp',.8).split(',')[1],provisional:slot==='loss'};
+    frames[slot]={video,videoMime:'video/webm',poster:canvas.toDataURL('image/webp',.8).split(',')[1],provisional:slot==='loss'};
    }
    return {schema:1,kind:'prime-signal-film',chapter:'signal',frames};
   },clip);
@@ -210,9 +210,10 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   try{await filmStatus.filter({hasText:/10\/10 plans installés|Import refusé/}).waitFor({timeout:90000});}
   catch(error){console.log(JSON.stringify({check:'film-import-diagnostic',status:await filmStatus.textContent().catch(()=>null),error:String(error.message)}));throw error;}
   const importStatus=await filmStatus.textContent();
-  console.log(JSON.stringify({check:'film-import-diagnostic',status:importStatus,codec:await page.evaluate(()=>document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'))}));
+  console.log(JSON.stringify({check:'film-import-diagnostic',status:importStatus,codecs:await page.evaluate(()=>{const v=document.createElement('video');return {webm:v.canPlayType('video/webm; codecs="vp8"'),mp4:v.canPlayType('video/mp4; codecs="avc1.42E01E"')};})}));
   assert.match(importStatus,/10\/10 plans installés/,'The real film pack must install successfully');
   assert.equal(await page.evaluate(()=>StoryCinema283.artCount()),15);
+  assert.equal(await page.evaluate(async()=>Object.values(await StoryCinema283.loadFilm()).every(x=>x.video.type==='video/webm')),true);
   const malformed=structuredClone(film);malformed.frames.loss.video='AAAA';
   await page.locator('#primeFilmFile').setInputFiles({name:'film-corrupt.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(malformed))});
   await page.locator('[data-film-status]').filter({hasText:'Import refusé'}).waitFor({timeout:90000});
@@ -242,7 +243,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('.topbar [data-nav="home"]').click();
   assert.deepEqual(await state(),beforeFilm,'Import and film playback must not modify progress');
   assert.equal(requests,count,'Film must not trigger the HQ redownload');
-  console.log(JSON.stringify({check:'interactive-film',imported:10,offline:true,reducedMotion:true,corruptImportRejected:true,realPlayback:true,noAutoAdvance:true,progressUnchanged:true}));
+  console.log(JSON.stringify({check:'interactive-film',imported:10,offline:true,reducedMotion:true,corruptImportRejected:true,realPlayback:true,codec:'VP8/WebM',noAutoAdvance:true,progressUnchanged:true}));
   const beforeCombat=await state();
   const director=await page.evaluate(()=>window.__primeRpgAudit.combatDirectorProbe());
   console.log(JSON.stringify({check:'combat-director-real-engine-events',...director}));
