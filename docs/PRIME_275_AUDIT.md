@@ -159,3 +159,27 @@ node native/extract_engine.cjs --check && cmp native/engine.js /tmp/prime275/eng
 CHAOS_GAMES=5000 PRIME_ENGINE_PATH=/tmp/prime275/engine.js node native/audit_275_chaos.cjs
 UI_DUELS=3 node native/ui_full_duel_275.cjs /tmp/prime275 index.html    # nécessite playwright
 ```
+
+## 2.9.1 — correctifs de l'audit de 2.8.7 reportés sur 2.9.0
+
+Pendant l'audit, `main` est passé de 2.8.7 à 2.9.0 (campagne illustrée, conséquences narratives, films, sons).
+Les défauts trouvés existaient toujours dans 2.9.0 ; ils sont corrigés ici, sans toucher au moteur (`engine.js`
+identique à celui de 2.9.0) ni aux candidats 3.0 en cours.
+
+1. **CI** : 69 workflows historiques (publish-*, android-ota/smoke-prime*, audit-officiel-*, build-prime2xx,
+   preflight 26x–27x, story-prime28x) passent en `workflow_dispatch` seul. Avant, ils se relançaient à chaque push
+   sur `main` ; `publish-prime282-ota` avait recréé l'archive déjà publiée `prime-content-v2.8.2.zip`. Les
+   pipelines actifs (audit/promotion 2.9.0, candidat 3.0, tests permanents) ne sont pas modifiés.
+   `prime291-preflight` contrôle les PR sans rien publier.
+2. **Garde moteur** : `extract_engine.cjs` visait `prime_v279`. Il suit désormais la version publiée dans
+   `updates/latest.json` (jamais un candidat non publié comme `prime_v300`).
+3. **Version affichée** : le laboratoire NIGHTMARE affichait « PRIME 2.7.8 ». Une constante `PRIME_VERSION`
+   alimente menu, pied de page et laboratoire (`version_consistency_291.cjs`).
+4. **Mise à jour sans perte** (`upgrade_data_291.cjs`) : 2.9.0 → 2.9.1 sur la même origine, deck, brouillon,
+   collection, NIGHTMARE, réglages et duel sauvegardé conservés et utilisables. (Vérifié aussi 2.7.8 → 2.8.7.)
+5. **Banc NOVICE RAGE** : plus de fausses alertes « non cliquable » (course avec le montage asynchrone du
+   cinéma). Cela a révélé un vrai défaut : le champ « Importer le pack personnel » de la campagne faisait 21 px
+   de haut à 320 px ; il fait 44 px. NOVICE RAGE : 0 défaut.
+
+Non modifié : sur Android, la campagne reste bloquée tant que les images HQ ne sont pas téléchargées (choix de
+conception) ; aucun test sur appareil physique.
