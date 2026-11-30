@@ -8533,7 +8533,7 @@ function cityMapHTML(story,state,art,picture){
  const roads=CITY_NODES.slice(1).map((p,i)=>'<path d="M'+CITY_NODES[i][0]*10+' '+CITY_NODES[i][1]*6+'L'+p[0]*10+' '+p[1]*6+'" />').join('');
  const cityBlocks=Array.from({length:110},(_,i)=>{const x=115+(i*173)%760,y=45+(i*97)%465;return '<rect x="'+x+'" y="'+y+'" width="'+(12+i%5*7)+'" height="'+(10+i%7*4)+'" rx="2" />';}).join('');
  const c=story.chapters[citySelected],allowed=story.available(citySelected),done=state.duels.includes(c.id);
- return '<section class="city-map-panel"><div class="city-map-heading"><span>NC // RÉSEAU DE SECTEURS</span><small>PLAN SCHÉMATIQUE · NON À L’ÉCHELLE</small></div><div class="city-map"><svg viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><defs><pattern id="cityGrid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#18394c" stroke-width="1"/></pattern></defs><rect width="1000" height="600" fill="#07121d"/><rect width="1000" height="600" fill="url(#cityGrid)"/><path d="M300 0L230 130 290 250 140 375 180 600M680 0L760 160 690 315 830 470 790 600" fill="none" stroke="#134052" stroke-width="55"/><g fill="#14364a" stroke="#235366" stroke-width="1">'+cityBlocks+'</g><g stroke="#3d9ba8" stroke-width="2" fill="none" stroke-dasharray="7 6" opacity=".8">'+roads+'</g><g font-family="sans-serif" font-size="20" font-weight="700" fill="#578b9b" opacity=".9"><text x="290" y="36">WATSON</text><text x="660" y="75">WESTBROOK</text><text x="420" y="238">CITY CENTER</text><text x="205" y="290">HEYWOOD</text><text x="590" y="320">SANTO DOMINGO</text><text x="100" y="530">PACIFICA</text><text x="790" y="552">BADLANDS</text></g></svg>'+nodes+'</div><div class="city-map-legend"><span>● Accessible</span><span>✓ Mission gagnée</span><span>○ Verrouillé</span></div><div class="city-map-detail">'+picture(art(citySelected),c.place)+'<div><small>SECTEUR '+String(citySelected+1).padStart(2,'0')+' · '+(done?'MISSION GAGNÉE':allowed?'ACCESSIBLE':'VERROUILLÉ')+'</small><h3>'+esc(c.place)+'</h3><p>'+esc(c.title)+'</p><button class="btn primary" id="cityMapTravel" '+(allowed?'':'disabled')+'>'+(allowed?'Entrer dans le secteur':'Terminer le chapitre précédent')+'</button></div></div></section>';
+ return '<section class="city-map-panel"><div class="city-map-heading"><span>NC // RÉSEAU DE SECTEURS</span><small>PLAN SCHÉMATIQUE · NON À L’ÉCHELLE</small></div><div class="city-map"><svg viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><defs><pattern id="cityGrid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#18394c" stroke-width="1"/></pattern></defs><rect width="1000" height="600" fill="#07121d"/><rect width="1000" height="600" fill="url(#cityGrid)"/><path d="M300 0L230 130 290 250 140 375 180 600M680 0L760 160 690 315 830 470 790 600" fill="none" stroke="#134052" stroke-width="55"/><g fill="#14364a" stroke="#235366" stroke-width="1">'+cityBlocks+'</g><g stroke="#3d9ba8" stroke-width="2" fill="none" stroke-dasharray="7 6" opacity=".8">'+roads+'</g><g font-family="sans-serif" font-size="20" font-weight="700" fill="#578b9b" opacity=".9"><text x="290" y="36">WATSON</text><text x="660" y="75">WESTBROOK</text><text x="420" y="238">CITY CENTER</text><text x="205" y="290">HEYWOOD</text><text x="590" y="320">SANTO DOMINGO</text><text x="100" y="530">PACIFICA</text><text x="790" y="552">BADLANDS</text></g></svg>'+nodes+'</div><div class="city-map-legend"><span>● Accessible</span><span>✓ Mission gagnée</span><span>○ Verrouillé</span></div><div class="city-map-detail">'+picture(art(citySelected),c.place,'city-picture','chapter:'+citySelected)+'<div><small>SECTEUR '+String(citySelected+1).padStart(2,'0')+' · '+(done?'MISSION GAGNÉE':allowed?'ACCESSIBLE':'VERROUILLÉ')+'</small><h3>'+esc(c.place)+'</h3><p>'+esc(c.title)+'</p><button class="btn primary" id="cityMapTravel" '+(allowed?'':'disabled')+'>'+(allowed?'Entrer dans le secteur':'Terminer le chapitre précédent')+'</button></div></div></section>';
 }
 function cityRewardHTML(credits,xp,cards,won){
  return '<section class="city-reward-panel '+(won?'success':'failure')+'" aria-label="Rapport de récompenses"><div class="city-reward-title">'+(won?'✓ MISSION ACCOMPLIE':'× MISSION NON ACCOMPLIE')+'</div><div class="city-reward-grid"><div><small>EDDIES RPG</small><strong>+'+(won?credits:0)+' €$</strong></div><div><small>EXPÉRIENCE</small><strong>+'+(won?xp:0)+' XP</strong></div><div><small>SOUVENIRS</small><strong>+'+(won?cards:0)+'</strong></div></div><p>'+(won?'Récompense unique, déjà comptabilisée dans le dossier mercenaire.':'Aucune récompense : le contrat reste disponible.')+'</p></section>';
@@ -8582,28 +8582,44 @@ const CityArt=(()=>{
  return {load,importPack,src:id=>urls.get(id)||null,count:()=>urls.size,ready:()=>ready};
 })();
 
+function hydrateCityPicture(node,src){
+ if(!node?.isConnected||!src)return null;
+ if(node.tagName==='IMG'){
+  if(node.getAttribute('src')!==src)node.src=src;
+  return node;
+ }
+ const img=document.createElement('img');
+ img.className=node.className.replace(/\bcity-fallback\b/g,'').trim()||'city-picture';
+ img.alt=node.getAttribute('aria-label')||'';
+ for(const key of ['cityArtSlot','cityArt'])if(node.dataset[key])img.dataset[key]=node.dataset[key];
+ img.decoding='async';img.src=src;node.replaceWith(img);return img;
+}
+
 function cityScreen(tab='map'){
  const story=storyController(),state=story.read(),x=NightCityRPG.read(),t=NightCityRPG.totals(x,state);
  const art=(chapter,slot='establish')=>window.StoryCinema283.frameArt(story.chapters[chapter].id,slot);
- const picture=(src,alt,cls='city-picture')=>src?'<img class="'+cls+'" src="'+esc(src)+'" alt="'+esc(alt)+'" decoding="async">':'<div class="city-picture city-fallback" role="img" aria-label="'+esc(alt)+'">'+window.StoryCinema283.svgCity(alt,0)+'</div>';
+ const picture=(src,alt,cls='city-picture',key='')=>{
+  const marker=key?' data-city-art-slot="'+esc(key)+'"':'';
+  return src?'<img class="'+cls+'"'+marker+' src="'+esc(src)+'" alt="'+esc(alt)+'" decoding="async">':'<div class="'+cls+' city-fallback"'+marker+' role="img" aria-label="'+esc(alt)+'">'+window.StoryCinema283.svgCity(alt,0)+'</div>';
+ };
  const btn=(label,attr,val,disabled=false)=>'<button type="button" class="btn ghost" '+attr+'="'+esc(val)+'" '+(disabled?'disabled':'')+'>'+esc(label)+'</button>';
  const nav=['map','contracts','inventory','profile'].map((k,i)=>'<button class="btn '+(tab===k?'primary':'ghost')+'" data-city-tab="'+k+'">'+['Ville','Contrats','Inventaire','Profil'][i]+'</button>').join('');
  let body='';
  if(tab==='map'){
-  body='<div class="city-hero">'+picture(CityArt.src('watson-arrival')||art(0),'Watson sous les néons')+'<div><small>NIGHT CITY // 2077</small><h1>LA VILLE<br>EST À TOI.</h1><p>Explore les secteurs, négocie les contrats et poursuis l’enquête.</p><button class="btn primary" id="cityMainStory">Reprendre Les Cendres du Signal</button></div></div>';
+  body='<div class="city-hero">'+picture(CityArt.src('watson-arrival')||art(0),'Watson sous les néons','city-picture','hero')+'<div><small>NIGHT CITY // 2077</small><h1>LA VILLE<br>EST À TOI.</h1><p>Explore les secteurs, négocie les contrats et poursuis l’enquête.</p><button class="btn primary" id="cityMainStory">Reprendre Les Cendres du Signal</button></div></div>';
   body+=cityMapHTML(story,state,art,picture);
   body+='<h3>Les quinze secteurs de l’enquête</h3><div class="city-grid">'+story.chapters.map((c,i)=>{
     const unlocked=story.available(i);
-    return '<article class="city-tile">'+picture(art(i),c.place)+'<div><small>'+String(i+1).padStart(2,'0')+' · '+(state.duels.includes(c.id)?'CONTRAT RÉUSSI':unlocked?'ACCESSIBLE':'VERROUILLÉ')+'</small><h3>'+esc(c.place)+'</h3><p>'+esc(c.title)+'</p>'+btn('Explorer','data-city-sector',i,!unlocked)+'</div></article>';
+    return '<article class="city-tile">'+picture(art(i),c.place,'city-picture','chapter:'+i)+'<div><small>'+String(i+1).padStart(2,'0')+' · '+(state.duels.includes(c.id)?'CONTRAT RÉUSSI':unlocked?'ACCESSIBLE':'VERROUILLÉ')+'</small><h3>'+esc(c.place)+'</h3><p>'+esc(c.title)+'</p>'+btn('Explorer','data-city-sector',i,!unlocked)+'</div></article>';
   }).join('')+'</div>';
  }else if(tab==='contracts'){
   body='<h2>Réseau de fixers</h2><p>Six contrats secondaires. Les victoires utilisent le véritable moteur 7 Gigs.</p><div class="city-grid">'+NightCityRPG.contracts.map(c=>{
    const allowed=NightCityRPG.canAccess(c,state),won=x.won.includes(c.id);
-   return '<article class="city-tile">'+picture(art(c.chapter),c.place)+'<div><small>'+esc(c.npc)+' · '+(won?'TERMINÉ':!allowed?'VERROUILLÉ':x.accepted.includes(c.id)?'ACCEPTÉ':'DISPONIBLE')+'</small><h3>'+esc(c.title)+'</h3><p>'+esc(c.place)+' · '+c.credits+' €$ narratifs · '+c.xp+' XP</p>'+btn(won?'Consulter le rapport':'Contacter','data-city-contract',c.id,!allowed)+'</div></article>';
+   return '<article class="city-tile">'+picture(art(c.chapter),c.place,'city-picture','chapter:'+c.chapter)+'<div><small>'+esc(c.npc)+' · '+(won?'TERMINÉ':!allowed?'VERROUILLÉ':x.accepted.includes(c.id)?'ACCEPTÉ':'DISPONIBLE')+'</small><h3>'+esc(c.title)+'</h3><p>'+esc(c.place)+' · '+c.credits+' €$ narratifs · '+c.xp+' XP</p>'+btn(won?'Consulter le rapport':'Contacter','data-city-contract',c.id,!allowed)+'</div></article>';
   }).join('')+'</div>';
  }else if(tab==='inventory'){
   body='<h2>Ripperdoc & inventaire</h2><p>Les crédits et implants sont propres au RPG. Ils ne modifient jamais les Eddies, les coûts ou les règles des duels.</p><div class="city-grid">'+NightCityRPG.shop.map(i=>{
-   const owned=x.owned.includes(i.id);return '<article class="city-tile">'+picture(CARDS[i.art]?cardArt(i.art):art(4),i.title,'city-item-art')+'<div><h3>'+esc(i.title)+'</h3><p>Cyberware de collection narrative.</p><b>'+i.cost+' €$ narratifs</b>'+btn(owned?(x.equipped===i.id?'Retirer':'Équiper'):'Acheter',owned?'data-city-equip':'data-city-buy',i.id,!owned&&t.balance<i.cost)+'</div></article>';
+   const owned=x.owned.includes(i.id);return '<article class="city-tile">'+picture(CARDS[i.art]?cardArt(i.art):art(4),i.title,'city-item-art',CARDS[i.art]?'':'chapter:4')+'<div><h3>'+esc(i.title)+'</h3><p>Cyberware de collection narrative.</p><b>'+i.cost+' €$ narratifs</b>'+btn(owned?(x.equipped===i.id?'Retirer':'Équiper'):'Acheter',owned?'data-city-equip':'data-city-buy',i.id,!owned&&t.balance<i.cost)+'</div></article>';
   }).join('')+'</div><h3>Cartes souvenirs des contrats</h3><div class="city-card-grid">'+[...new Set(story.chapters.filter(c=>state.duels.includes(c.id)).flatMap(c=>c.cards.slice(0,2)).concat(NightCityRPG.contracts.filter(c=>x.won.includes(c.id)).map(c=>c.card)))].filter(id=>CARDS[id]).map(id=>'<button class="city-reward-card" data-city-card="'+esc(id)+'">'+picture(cardArt(id),CARDS[id].name,'city-item-art')+'<span>'+esc(CARDS[id].name)+'</span></button>').join('')+'</div><p>Les souvenirs sont des récompenses de collection RPG. Les cartes du simulateur restent toutes accessibles.</p>';
  }else{
   body='<h2>Dossier mercenaire</h2><p>Niveau '+t.level+' · '+t.xp+' XP · '+t.main+'/15 missions principales · '+t.side+'/6 contrats secondaires.</p><h3>Réputation</h3>'+NightCityRPG.reputation(x,state).map(r=>'<div class="city-rep"><b>'+esc(r.name)+'</b><progress max="100" value="'+r.score+'"></progress><span>'+r.score+'/100</span></div>').join('')+'<section class="city-art-import"><h3>Illustrations HD des contrats</h3><p data-city-art-count>'+CityArt.count()+' scène(s) personnalisée(s) stockée(s) hors connexion.</p><label for="cityArtFile">Importer un pack artistique RPG (.json)</label><input id="cityArtFile" type="file" accept=".json,application/json" aria-label="Importer les illustrations RPG"><p id="cityArtStatus" role="status"></p></section><h3>Journal des décisions secondaires</h3><div class="city-branch-journal">'+NightCityRPG.contracts.filter(c=>NightCityRPG.outcome(c.id,x)).map(c=>'<details><summary>'+esc(c.title)+' · '+esc(NightCityRPG.outcome(c.id,x).label)+'</summary><p>'+esc(x.won.includes(c.id)?NightCityRPG.outcome(c.id,x).outcome:'Décision enregistrée, contrat en cours.')+'</p></details>').join('')+'</div><h3>Cyberware équipé</h3><p>'+esc(NightCityRPG.shop.find(i=>i.id===x.equipped)?.title||'Aucun')+'</p><button class="btn ghost" id="citySound">Ambiance sonore : '+(x.sound?'active':'coupée')+'</button><button class="btn ghost" id="cityExport">Exporter le dossier RPG</button>';
@@ -8622,8 +8638,18 @@ function cityScreen(tab='map'){
  app.querySelector('#cityExport')?.addEventListener('click',()=>downloadPrimeJson('night-city-rpg.json',{rpg:x,story:state,totals:t}));
  app.querySelector('#cityArtFile')?.addEventListener('change',async e=>{const input=e.currentTarget,file=input.files?.[0],status=app.querySelector('#cityArtStatus');if(!file)return;input.disabled=true;status.textContent='Vérification des illustrations…';try{const count=await CityArt.importPack(file);if(status.isConnected){status.textContent=count+' illustration(s) importée(s).';app.querySelector('[data-city-art-count]').textContent=CityArt.count()+' scène(s) personnalisée(s) stockée(s) hors connexion.';}}catch(err){if(status.isConnected)status.textContent='Import refusé : '+err.message;}finally{input.disabled=false;input.value='';}});
  const view=app.querySelector('.city-screen');
- if(!CityArt.ready())CityArt.load().then(ok=>{if(ok&&view?.isConnected)cityScreen(tab);});
- if(window.Native7Gigs&&!window.StoryCinema283.isHQ())window.StoryCinema283.ensureHQ().then(ok=>{if(ok&&view?.isConnected)cityScreen(tab);});
+ // Background hydration must not replace active touch targets or scroll containers.
+ const refreshArt=()=>{
+  if(!view?.isConnected)return;
+  for(const node of view.querySelectorAll('[data-city-art-slot]')){
+   const key=node.dataset.cityArtSlot,src=key==='hero'?CityArt.src('watson-arrival')||art(0):art(Number(key.split(':')[1]));
+   if(src)hydrateCityPicture(node,src);
+  }
+  const count=view.querySelector('[data-city-art-count]');
+  if(count)count.textContent=CityArt.count()+' scène(s) personnalisée(s) stockée(s) hors connexion.';
+ };
+ if(!CityArt.ready())CityArt.load().then(ok=>{if(ok)refreshArt();});
+ if(window.Native7Gigs&&!window.StoryCinema283.isHQ())window.StoryCinema283.ensureHQ().then(ok=>{if(ok)refreshArt();});
  if(NightCityRPG.read().sound)CityAmbience.play('city',tab);
 }
 // Local, optional procedural ambience. No audio assets, network or game RNG.
@@ -8693,9 +8719,16 @@ function cityContract(id,phase='brief'){
  const choices=phase==='investigate'&&!route?'<div class="city-branch"><h3>'+esc(branch.question)+'</h3>'+branch.options.map((o,i)=>'<button class="btn '+(i===0?'primary':'ghost')+'" data-city-route="'+i+'">'+esc(o.label)+'</button>').join('')+'</div>':'';
 
  const buttons=won?'<button class="btn primary" id="cityContractBack">Retour aux contrats</button>':phase==='launch'?'<button class="btn primary" id="cityFight">Lancer le duel</button><button class="btn ghost" id="cityContractBack">Plus tard</button>':phase==='decline'?'<button class="btn primary" id="cityContractBack">Retour aux contrats</button>':(x.accepted.includes(id)?((phase==='investigate'||phase==='reaction')?(route?'<button class="btn primary" id="cityContractPrepare">Préparer le duel</button>':choices):'<button class="btn primary" id="cityInvestigate">Inspecter les lieux</button>'):'<button class="btn primary" id="cityAccept">Accepter le contrat</button>')+'<button class="btn ghost" id="cityDecline">Refuser / reporter</button><button class="btn ghost" id="cityContractBack">Retour</button>';
- mount('<div class="screen city-screen city-contract-screen">'+topbar(c.title,'city')+'<div class="scroll pad city-scroll"><div class="city-scene-toolbar"><span>CONTRAT // '+esc(c.title)+'</span><button class="btn ghost" id="cityArtView" aria-pressed="false">Agrandir l’illustration</button><button class="btn ghost" id="citySceneSound" aria-pressed="'+x.sound+'">Son : '+(x.sound?'actif':'coupé')+'</button></div>'+citySceneMeta(phase,won)+'<section class="city-dialogue">'+(src?'<img class="city-picture" data-city-art="'+esc(custom?artKey:'campaign-fallback')+'" src="'+esc(src)+'" alt="'+esc(c.place)+'">':window.StoryCinema283.svgCity(c.place,c.chapter))+'<div class="city-dialogue-copy" data-city-phase="'+esc(phase)+'">'+(portrait?'<img class="city-portrait" src="'+esc(portrait)+'" alt="'+esc(c.npc)+'">':'')+'<p class="prime-scene-label">'+esc(sceneLabel)+'</p><small>'+esc(c.place)+'</small><h2>'+esc(c.npc)+'</h2>'+intel+'<p class="city-dialogue-text">'+esc(text)+'</p>'+(won||phase==='loss'?cityRewardHTML(c.credits,c.xp,1,won):'<p class="city-reward">CONTRAT : '+c.credits+' €$ RPG · '+c.xp+' XP</p>')+ '<div class="prime-dialogue-actions" role="group" aria-label="Actions du contrat">'+buttons+'</div></div></section></div></div>');
+ mount('<div class="screen city-screen city-contract-screen">'+topbar(c.title,'city')+'<div class="scroll pad city-scroll"><div class="city-scene-toolbar"><span>CONTRAT // '+esc(c.title)+'</span><button class="btn ghost" id="cityArtView" aria-pressed="false">Agrandir l’illustration</button><button class="btn ghost" id="citySceneSound" aria-pressed="'+x.sound+'">Son : '+(x.sound?'actif':'coupé')+'</button></div>'+citySceneMeta(phase,won)+'<section class="city-dialogue">'+(src?'<img class="city-picture" data-city-art="'+esc(custom?artKey:'campaign-fallback')+'" src="'+esc(src)+'" alt="'+esc(c.place)+'">':'<div class="city-picture city-fallback" role="img" aria-label="'+esc(c.place)+'">'+window.StoryCinema283.svgCity(c.place,c.chapter)+'</div>')+'<div class="city-dialogue-copy" data-city-phase="'+esc(phase)+'">'+(portrait?'<img class="city-portrait" src="'+esc(portrait)+'" alt="'+esc(c.npc)+'">':'')+'<p class="prime-scene-label">'+esc(sceneLabel)+'</p><small>'+esc(c.place)+'</small><h2>'+esc(c.npc)+'</h2>'+intel+'<p class="city-dialogue-text">'+esc(text)+'</p>'+(won||phase==='loss'?cityRewardHTML(c.credits,c.xp,1,won):'<p class="city-reward">CONTRAT : '+c.credits+' €$ RPG · '+c.xp+' XP</p>')+ '<div class="prime-dialogue-actions" role="group" aria-label="Actions du contrat">'+buttons+'</div></div></section></div></div>');
  const contractView=app.querySelector('.city-screen');
- if(!CityArt.ready())CityArt.load().then(ok=>{if(ok&&contractView?.isConnected)cityContract(id,phase);});
+ const refreshContractArt=()=>{
+  if(!contractView?.isConnected)return;
+  const custom=CityArt.src(artKey),source=custom||window.StoryCinema283.frameArt(story.chapters[c.chapter].id,slot);
+  const image=hydrateCityPicture(contractView.querySelector('.city-dialogue>.city-picture'),source);
+  if(image)image.dataset.cityArt=custom?artKey:'campaign-fallback';
+ };
+ if(!CityArt.ready())CityArt.load().then(ok=>{if(ok)refreshContractArt();});
+ if(window.Native7Gigs&&!window.StoryCinema283.isHQ())window.StoryCinema283.ensureHQ().then(ok=>{if(ok)refreshContractArt();});
  if(x.sound)CityAmbience.play(id,won?'win':phase);
  app.querySelector('#cityArtView')?.addEventListener('click',e=>{const b=e.currentTarget,p=app.querySelector('.city-dialogue'),expanded=p.classList.toggle('art-focus');b.setAttribute('aria-pressed',String(expanded));b.textContent=expanded?'Réduire l’illustration':'Agrandir l’illustration';});
  app.querySelector('#citySceneSound')?.addEventListener('click',e=>{const b=e.currentTarget;if(!NightCityRPG.sound())return;const enabled=NightCityRPG.read().sound;b.setAttribute('aria-pressed',String(enabled));b.textContent='Son : '+(enabled?'actif':'coupé');if(enabled)CityAmbience.play(id,won?'win':phase);else CityAmbience.stop();});
