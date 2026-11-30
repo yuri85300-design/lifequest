@@ -22,28 +22,40 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    app.append(screen);S.audio=false;S.speed=1;
    try{
     const board=screen.querySelector('.board'),deck=PRESETS['the-heist'],enemy=PRESETS['embracing-power'];
-    const baseline=Game.create([deck,enemy],[FastPolicy,FastPolicy],{seed:3002,hooks:{sim:true}});
-    const expected=await baseline.run(94);
-    const events={},bad=[];
-    const actual=Game.create([deck,enemy],[FastPolicy,FastPolicy],{seed:3002,hooks:{ui(ev,d){
-      const before=JSON.stringify(actual.s);
-      const cue=arenaDescribe(ev,d,actual);
-      if(cue){arenaEvent(ev,d,actual);events[cue.kind]=(events[cue.kind]||0)+1;}
-      if(before!==JSON.stringify(actual.s))bad.push(ev);
-    }}});
-    const result=await actual.run(94);
+    // Both runs MUST use normal resolution. sim:true changes simultaneous
+    // effect ordering and RNG consumption, so it is not a valid A/B control.
+    const events={},bad=[],pairs=[];
+    let actual;
+    for(const seed of [3001,3002,3003]){
+     const traceA=[],traceB=[];
+     const baseline=Game.create([deck,enemy],[FastPolicy,FastPolicy],{seed,hooks:{sim:false,ui(ev){traceA.push(ev);}}});
+     const expected=await baseline.run(94);
+     actual=Game.create([deck,enemy],[FastPolicy,FastPolicy],{seed,hooks:{sim:false,ui(ev,d){
+       traceB.push(ev);
+       const before=JSON.stringify(actual.s);
+       const cue=arenaDescribe(ev,d,actual);
+       if(cue){arenaEvent(ev,d,actual);events[cue.kind]=(events[cue.kind]||0)+1;}
+       if(before!==JSON.stringify(actual.s))bad.push({seed,ev});
+     }}});
+     const result=await actual.run(94);
+     const stateEqual=JSON.stringify(baseline.s)===JSON.stringify(actual.s);
+     const traceEqual=JSON.stringify(traceA)===JSON.stringify(traceB);
+     const terminal=expected instanceof GameOver&&result instanceof GameOver&&baseline.s.phase==='over'&&actual.s.phase==='over';
+     pairs.push({seed,terminal,stateEqual,traceEqual,expected:{winner:expected.winner,reason:expected.reason,turn:baseline.s.turn,seed:baseline.s.seed,gigs:baseline.s.players.map(p=>p.gigs.length)},actual:{winner:result.winner,reason:result.reason,turn:actual.s.turn,seed:actual.s.seed,gigs:actual.s.players.map(p=>p.gigs.length)}});
+    }
     const sample=arenaDescribe('fight',{u:{uid:101},t:{uid:102},pu:5,pt:3},actual);
     arenaFX(sample.kind,sample.detail,sample.from,sample.to);
     const layer=screen.querySelector('.prime-combat-fx');
-    const quiet=!layer.querySelector('.prime-combat-beam,.prime-combat-impact');
+    const quiet=!layer.lastElementChild.querySelector('.prime-combat-beam,.prime-combat-impact');
+    const beam=!!layer.lastElementChild.querySelector('.prime-combat-beam');
     const count=layer.children.length;
     const caption=layer.lastElementChild.textContent;
     const transparent=getComputedStyle(layer).pointerEvents==='none';
     board.innerHTML='<button id="still-usable">Action</button>';
     const survives=layer.isConnected&&layer.parentElement===screen;
     await new Promise(resolve=>setTimeout(resolve,950));
-    return {events,bad,quiet,count,caption,transparent,survives,cleared:layer.children.length===0,
-     sameResult:expected.winner===result.winner&&expected.reason===result.reason&&baseline.s.turn===actual.s.turn&&JSON.stringify(baseline.s.players.map(p=>p.gigs))===JSON.stringify(actual.s.players.map(p=>p.gigs))};
+    return {events,bad,quiet,beam,count,caption,transparent,survives,cleared:layer.children.length===0,pairs,
+     sameResult:pairs.every(p=>p.terminal&&p.stateEqual&&p.traceEqual)};
    }finally{arenaStopAudio();screen.remove();Object.assign(S,saved);}
   },
    cityHydrationProbe:async()=>{
@@ -245,13 +257,20 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   assert.equal(requests,count,'Film must not trigger the HQ redownload');
   console.log(JSON.stringify({check:'interactive-film',imported:10,offline:true,reducedMotion:true,corruptImportRejected:true,realPlayback:true,codec:'VP8/WebM',noAutoAdvance:true,progressUnchanged:true}));
   const beforeCombat=await state();
-  const director=await page.evaluate(()=>window.__primeRpgAudit.combatDirectorProbe());
-  console.log(JSON.stringify({check:'combat-director-real-engine-events',...director}));
-  assert(director.events.turn>0&&director.events.attack>0&&Object.values(director.events).reduce((a,b)=>a+b,0)>10);
-  assert.deepEqual(director.bad,[]);assert(director.sameResult,'Audiovisual hooks cannot change the duel result');
-  assert(director.quiet&&director.transparent&&director.survives&&director.cleared&&director.count<=3);
-  assert.match(director.caption,/5 — 3/);
-  assert.deepEqual(await state(),beforeCombat);
+  for(const mode of ['reduce','no-preference']){
+   await page.emulateMedia({reducedMotion:mode});
+   const director=await page.evaluate(()=>window.__primeRpgAudit.combatDirectorProbe());
+   console.log(JSON.stringify({check:'combat-director-real-engine-events',mode,...director}));
+   assert(director.events.turn>0&&director.events.attack>0&&Object.values(director.events).reduce((a,b)=>a+b,0)>10);
+   assert.deepEqual(director.bad,[]);
+   assert.equal(director.pairs.length,3);
+   assert(director.sameResult,'Audiovisual hooks cannot change terminal state or event order: '+JSON.stringify(director.pairs));
+   assert(director.transparent&&director.survives&&director.cleared&&director.count<=3);
+   assert.equal(director.quiet,mode==='reduce');assert.equal(director.beam,mode==='no-preference');
+   assert.match(director.caption,/5 — 3/);
+   assert.deepEqual(await state(),beforeCombat);
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
   const initial=await state();assert.equal(initial.totals.balance,0);assert.equal(initial.totals.xp,0);
   const config=await page.evaluate(()=>window.__primeRpgAudit.config());
   assert.equal(config.length,6);assert(config.every(c=>c.valid&&c.cardValid));
