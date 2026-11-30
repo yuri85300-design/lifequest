@@ -91,4 +91,5 @@ jobs:
             /tmp/prime300/consequences.jsonl
             /tmp/prime300/novice-report/
             /tmp/prime300/novice-rage-report/
+            /tmp/prime300/visual-evidence/
           if-no-files-found: warn
