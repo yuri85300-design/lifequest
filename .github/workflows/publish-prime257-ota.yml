@@ -1,11 +1,7 @@
 name: PRIME OTA 2.5.7 - Mise a jour sans APK
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'native/prime_v257_runtime.html'
-      - 'native/audit_257.cjs'
-      - 'native/build_ota_content.py'
+  # Manual only since 2.9.1: an old release workflow must never re-run on a push to main
+  # (it could re-create or overwrite an already published release asset).
   workflow_dispatch:
 permissions:
   contents: write

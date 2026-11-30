@@ -12,7 +12,11 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const root=__dirname;
-const RELEASE_RUNTIME=process.env.PRIME_RUNTIME||'prime_v279_runtime.html';
+// Default = the runtime of the version PUBLISHED in updates/latest.json (2.9.0 -> prime_v290_runtime.html), so
+// the engine guard can never silently check an old release (it pointed at v279 while v287 was shipped) and
+// never an unpublished candidate (prime_v300). Release workflows pass PRIME_RUNTIME explicitly.
+const publishedRuntime=()=>{const v=JSON.parse(fs.readFileSync(path.join(root,'..','updates','latest.json'),'utf8')).version;return 'prime_v'+v.replace(/\./g,'')+'_runtime.html';};
+const RELEASE_RUNTIME=process.env.PRIME_RUNTIME||publishedRuntime();
 const html=fs.readFileSync(path.join(root,RELEASE_RUNTIME),'utf8');
 const START='/* Android: exporting JSON via the system document picker';
 const END='// ============================================================================\n//  SEPT GIGS — interface';

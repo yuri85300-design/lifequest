@@ -1,20 +1,7 @@
 name: PRIME 2.7.1 - Prerequis de publication et tests du guide
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'native/prime_v271_runtime.html'
-      - 'native/audit_261.cjs'
-      - 'native/audit_262.cjs'
-      - 'native/audit_271_puzzles.cjs'
-      - 'native/audit_270.cjs'
-      - 'native/audit_271_ai.cjs'
-      - 'native/audit_270_league.cjs'
-      - 'native/ota_manifest_guard.py'
-      - 'native/audit_ota_guard.py'
-      - 'multiplayer/protocol.mjs'
-      - 'multiplayer/protocol.test.mjs'
-      - '.github/workflows/prime271-preflight.yml'
+  # Manual only since 2.9.1: an old release workflow must never re-run on a push to main
+  # (it could re-create or overwrite an already published release asset).
   workflow_dispatch:
 permissions:
   contents: read

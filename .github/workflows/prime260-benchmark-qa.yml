@@ -1,10 +1,7 @@
 name: PRIME 2.6.0 - Simulation reelle 40 duels de benchmark
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'native/audit_260_benchmark.cjs'
-      - '.github/workflows/prime260-benchmark-qa.yml'
+  # Manual only since 2.9.1: an old release workflow must never re-run on a push to main
+  # (it could re-create or overwrite an already published release asset).
   workflow_dispatch:
 permissions:
   contents: read

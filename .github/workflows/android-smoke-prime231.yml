@@ -1,12 +1,7 @@
 name: 7 Gigs PRIME 2.3.1 - Android 15 VF hors connexion
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/android-smoke-prime231.yml'
-  workflow_run:
-    workflows: ["7 Gigs PRIME 2.3.1 - APK VF intégral hors ligne"]
-    types: [completed]
+  # Manual only since 2.9.1: an old release workflow must never re-run on a push to main
+  # (it could re-create or overwrite an already published release asset).
   workflow_dispatch:
 permissions:
   contents: read
