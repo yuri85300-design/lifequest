@@ -303,12 +303,16 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
      const b=pin.getBoundingClientRect();return {id:pin.dataset.cityPin,left:b.left,right:b.right,top:b.top,bottom:b.bottom};
     });
     return {width:innerWidth,left:r.left,right:r.right,mapWidth:r.width,height:r.height,panelLeft:parent.left,panelRight:parent.right,
-     pins: pins.length, outside:pins.filter(p=>p.left<r.left-1||p.right>r.right+1||p.top<r.top-1||p.bottom>r.bottom+1)};
+     pins: pins.length, outside:pins.filter(p=>p.left<r.left-1||p.right>r.right+1||p.top<r.top-1||p.bottom>r.bottom+1),
+     undersized:pins.filter(p=>p.right-p.left<43.9||p.bottom-p.top<43.9),
+     overlap:pins.flatMap((p,i)=>pins.slice(i+1).filter(q=>Math.min(p.right,q.right)-Math.max(p.left,q.left)>1&&Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top)>1).map(q=>[p.id,q.id]))};
    });
    console.log(JSON.stringify({check:'responsive-city-map',...fit}));
    assert(fit.mapWidth>0&&fit.height>=260&&fit.left>=0&&fit.right<=width+1&&fit.left>=fit.panelLeft-1&&fit.right<=fit.panelRight+1,
     'Map must fit the full viewport and its panel: '+JSON.stringify(fit));
    assert.equal(fit.pins,15);assert.deepEqual(fit.outside,[],'Every map pin must remain inside the visible map');
+   assert.deepEqual(fit.undersized,[],'Every sector must have a 44px touch target');
+   assert.deepEqual(fit.overlap,[],'Sector touch targets must never overlap');
   }
   await page.setViewportSize({width:390,height:844});
   await visual('07-map-portrait','.city-map');
