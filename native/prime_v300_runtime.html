@@ -2068,6 +2068,28 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
 @media(pointer:coarse){.city-screen .city-tabs .btn,.city-scene-toolbar .btn{min-height:44px}}
 @media(orientation:landscape) and (max-height:520px){.city-dialogue-copy .prime-dialogue-actions{gap:5px;margin-top:8px}.city-dialogue-copy .city-dialogue-text{padding:8px 10px;font-size:14px}.city-dialogue-copy .prime-scene-label{margin-bottom:4px}}
 
+/* PRIME premium interaction pass: artwork remains decorative; controls are stable. */
+.city-map .city-map-pin{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;font-size:12px;font-variant-numeric:tabular-nums;touch-action:manipulation}
+.city-map .city-map-pin.selected{outline-offset:2px;box-shadow:0 0 0 4px #101b29,0 0 15px #70dbe755}
+.city-map .city-map-pin.locked{border-style:dashed}
+.city-map .city-map-pin.open{box-shadow:0 0 0 2px #121a20,0 0 14px #ffe15544}
+.city-map>svg{opacity:.76}
+.city-map-detail .btn,.hub-home .hub-menu,.hub-home .hub-deck-edit{min-height:44px;touch-action:manipulation}
+.hub-home .hub-menu,.hub-home .hub-hero-cta,.hub-home .hub-play-card,.hub-home .hub-deck-edit{transition:background-color .14s,border-color .14s,box-shadow .14s;transform:none}
+.hub-home .hub-story-hero .hub-hero-cta:hover{transform:none}
+.hub-home .hub-art,.hub-home .prime-home-panorama,.hub-home .prime-home-veil{pointer-events:none}
+.hub-home .prime-home-veil{background:linear-gradient(90deg,#060c16f2 0%,#08121ddc 37%,#0b142858 68%,#080d1840 100%)}
+.city-contract-screen .city-dialogue{box-shadow:0 12px 32px #0008,inset 0 1px #a8dbe722}
+.city-contract-screen .city-dialogue-copy{background:radial-gradient(ellipse at 100% 0%,#21445a55,transparent 54%),linear-gradient(150deg,#142535,#091420)}
+.city-contract-screen .city-dialogue-text{border-left-width:3px;letter-spacing:.005em}
+.city-reward-panel.success .city-reward-title{color:#9ff4d0;text-shadow:0 0 13px #5fd8ad55}
+.city-reward-panel.failure .city-reward-title{color:#ffc4d4}
+@media(max-width:600px){.hub-home .prime-home-veil{background:linear-gradient(180deg,#07101cbf,#07101cf2 52%,#07101ce8)}}
+@media(prefers-reduced-motion:no-preference){
+ .city-contract-screen .city-reward-panel.success:before{animation:primeRewardSignal .65s ease-out both}
+ @keyframes primeRewardSignal{from{opacity:.2;transform:scaleX(.15)}to{opacity:1;transform:scaleX(1)}}
+}
+@media(prefers-reduced-motion:reduce){.hub-home button,.city-screen button{transition:none!important}}
 /* end PRIME visual pass */
 </style></head>
 <body><div id="app"></div>
@@ -8528,7 +8550,8 @@ const NightCityRPG=(()=>{
 })();
 
 // Interactive schematic of the campaign's locations, not an official geographical map.
-const CITY_NODES=[[40,17],[49,12],[35,28],[28,53],[63,58],[20,78],[65,22],[83,35],[57,36],[48,45],[90,77],[72,74],[35,79],[58,48],[52,30]];
+// Schematic positions intentionally separated for 44px touch targets on 320px screens.
+const CITY_NODES=[[36,12],[60,12],[12,35],[12,59],[60,59],[12,83],[84,12],[84,35],[60,35],[36,59],[84,83],[60,83],[36,83],[84,59],[36,35]];
 let citySelected=0;
 function cityMapHTML(story,state,art,picture){
  const nodes=story.chapters.map((c,i)=>{
@@ -8766,7 +8789,7 @@ function homeScreen() {
   const gallery=['adam-smasher-ender-of-legends','johnny-silverhand-rocking-renegade','panam-palmer-nomad-cavalry']
     .map((id,i)=> {
       const art=cardArt(id);
-      return `<div class="hub-art-card"><span class="hub-art-placeholder" aria-hidden="true">${i===1?'7':'✦'}</span>${art?`<img src="${esc(art)}" alt="" loading="lazy" onerror="this.remove()">`:''}</div>`;
+      return `<div class="hub-art-card" data-home-art-id="${esc(id)}"><span class="hub-art-placeholder" aria-hidden="true">${i===1?'7':'✦'}</span>${art?`<img src="${esc(art)}" alt="" loading="lazy" onerror="this.remove()">`:''}</div>`;
     }).join('');
   const archiveMessage=!persistenceAvailable() ?
     '<div class="hub-storage-warning">Sauvegarde locale indisponible. Exportez vos decks et votre mémoire IA avant de changer de navigateur ou d’appareil.</div>' : '';
@@ -10275,8 +10298,17 @@ function rulesScreen() { mount(`<div class="screen">${topbar('Règles du jeu')}<
 
 homeScreen();
 Promise.all([Photos.loadAll(), ArtCache.loadAll(), FrenchArt.loadAll()]).then(() => {
-  if (app.querySelector('.home')) homeScreen();
-  else if (app.querySelector('.photobar') && S.onPhoto) S.onPhoto();
+  const home=app.querySelector('.hub-home');
+  if(home){
+    // Cache hydration updates decorative artwork only. Never destroy live controls or a menu.
+    for(const tile of home.querySelectorAll('[data-home-art-id]')){
+      const src=cardArt(tile.dataset.homeArtId);
+      if(!src)continue;
+      let img=tile.querySelector('img');
+      if(!img){img=document.createElement('img');img.alt='';img.loading='lazy';img.onerror=()=>img.remove();tile.append(img);}
+      if(img.getAttribute('src')!==src)img.src=src;
+    }
+  }else if(app.querySelector('.photobar')&&S.onPhoto)S.onPhoto();
 });
 })();
 </script></body></html>
