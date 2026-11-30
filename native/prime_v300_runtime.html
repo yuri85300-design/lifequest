@@ -2090,6 +2090,46 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
  @keyframes primeRewardSignal{from{opacity:.2;transform:scaleX(.15)}to{opacity:1;transform:scaleX(1)}}
 }
 @media(prefers-reduced-motion:reduce){.hub-home button,.city-screen button{transition:none!important}}
+/* P1 — vertical slice: Kabuki / Jackie. Presentation only. */
+.cinema-stage[data-premium-scene="signal"]{--p1-accent:#79d7e2;background:#081321}
+.cinema-stage[data-premium-scene="signal"] .cinema-background{background:radial-gradient(ellipse at 65% 30%,#163d4d,#050910 75%)}
+.cinema-stage[data-premium-scene="signal"] .cinema-background img{position:relative;z-index:0;object-fit:contain}
+.cinema-stage[data-premium-scene="signal"] .cinema-background::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:repeating-linear-gradient(108deg,transparent 0 36px,#8adce015 37px 38px,transparent 39px 78px);background-size:130px 170px;opacity:.7}
+.cinema-stage[data-premium-scene="signal"] .cinema-dialogue{border-left-color:var(--p1-accent);background:linear-gradient(135deg,#142536f5,#081321f7)}
+.cinema-stage[data-premium-scene="signal"][data-premium-speaker="MARA"]{--p1-accent:#f1c271}
+.cinema-stage[data-premium-scene="signal"][data-premium-speaker="IRIS"]{--p1-accent:#79d7e2}
+.cinema-stage[data-premium-scene="signal"][data-premium-phase="loss"]{--p1-accent:#f277a4}
+.cinema-stage[data-premium-scene="signal"][data-premium-phase="win"]{--p1-accent:#64e4ae}
+.cinema-stage[data-premium-scene="signal"] .cinema-speaker{border-color:var(--p1-accent);color:var(--p1-accent);letter-spacing:.08em}
+.cinema-stage[data-premium-scene="signal"] .cinema-transmission{color:var(--p1-accent)}
+.p1-shot-label{display:none}
+.cinema-stage[data-premium-scene="signal"] .p1-shot-label{display:block;position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);z-index:2;background:#081321ed;color:#c9f2f5;border-left:2px solid #79d7e2;padding:5px 8px;font-size:10px;font-weight:800;letter-spacing:.08em;pointer-events:none}
+.cinema-stage[data-premium-scene="signal"] .cinema-corner{border-color:#79d7e277;background:#081321dd}
+.city-contract-screen[data-premium-contract="jackie"] .city-dialogue{border-color:#79d7e2;box-shadow:0 10px 32px #0009,inset 0 1px #79d7e233}
+.city-contract-screen[data-premium-contract="jackie"] .city-dialogue-copy{background:radial-gradient(ellipse at 90% 0%,#37525944,transparent 60%),linear-gradient(145deg,#142536,#081321)}
+.city-contract-screen[data-premium-contract="jackie"] .city-dialogue-copy h2{color:#ffe155}
+.city-contract-screen[data-premium-contract="jackie"] .city-scene-toolbar>span{border-left:2px solid #79d7e2;padding-left:9px}
+.city-contract-screen[data-premium-contract="jackie"] .city-portrait{border:1px solid #79d7e277;box-shadow:0 0 20px #79d7e222}
+.city-contract-screen[data-premium-contract="jackie"] .city-dialogue-text{border-left-color:#79d7e2}
+.city-contract-screen[data-premium-contract="jackie"] .city-reward-panel.success{border-color:#64e4ae}
+.city-contract-screen[data-premium-contract="jackie"] .city-reward-panel.failure{border-color:#f277a4}
+@media(prefers-reduced-motion:no-preference){
+ .cinema-stage[data-premium-scene="signal"] .cinema-background::after{animation:p1KabukiRain 3.2s linear infinite}
+ @keyframes p1KabukiRain{from{background-position:0 0}to{background-position:-130px 170px}}
+}
+@media(prefers-reduced-motion:reduce){.cinema-stage[data-premium-scene="signal"] .cinema-background::after{animation:none!important}}
+.prime-quiet-motion .cinema-stage[data-premium-scene="signal"] .cinema-background::after{animation:none!important}
+@media(max-width:600px) and (orientation:portrait){
+ .cinema-stage[data-premium-scene="signal"] .cinema-background{bottom:auto;height:42%;min-height:135px}
+ .cinema-stage[data-premium-scene="signal"] .cinema-corner{margin:8px 12px;max-width:calc(100% - 24px)}
+ .cinema-stage[data-premium-scene="signal"] .cinema-title-wrap{margin:10px 12px}
+ .cinema-stage[data-premium-scene="signal"] .cinema-dialogue{margin:0 12px 12px;min-height:174px}
+ .cinema-stage[data-premium-scene="signal"] .cinema-background .p1-shot-label{top:auto;bottom:6px;left:8px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ .cinema-stage[data-premium-scene="signal"] .cinema-dialogue p{font-size:14px;line-height:1.45}
+ .cinema-stage[data-premium-scene="signal"] .cinema-background .p1-shot-label{top:auto;bottom:10px}
+}
 /* end PRIME visual pass */
 </style></head>
 <body><div id="app"></div>
@@ -2847,7 +2887,7 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
   }
   function create(ctx){
     const {app,mount,topbar,store,esc,cardArt}=ctx;
-    let active=null,frame=0;
+    let active=null,frame=0,audio=null,sceneAudio=null,audioEpoch=0;
     function prefs(){
       const raw=store.get('storyCinema283',{});
       return {typewriter:raw?.typewriter!==false,sound:raw?.sound===true,
@@ -2859,16 +2899,44 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
       const p=prefs(),seen=[...new Set(p.seen.concat([model.key]))].slice(-90);
       savePrefs({...p,seen});
     }
-    function cancel(){if(active){active.cancelled=true;if(active.timer)clearTimeout(active.timer);active=null;}}
-    function playSound(){
-      if(!prefs().sound)return;
+    // P1 audio director: one reusable context, bounded local rain bed and
+    // short original cues. All presentation resources are independent of the TCG.
+    function stopAudio(){
+      ++audioEpoch;const old=sceneAudio;sceneAudio=null;if(!old)return;
+      try{const t=audio.currentTime;old.master.gain.cancelScheduledValues(t);old.master.gain.setTargetAtTime(0,t,.025);
+        for(const src of old.sources)try{src.stop(t+.12);}catch(_){}
+        setTimeout(()=>old.nodes.forEach(n=>{try{n.disconnect();}catch(_){}}),150);
+      }catch(_){}
+    }
+    function cancel(){if(active){active.cancelled=true;if(active.timer)clearTimeout(active.timer);active.observer?.disconnect();if(active.onVisibility)root.document.removeEventListener('visibilitychange',active.onVisibility);active=null;}stopAudio();}
+    async function playSound(scene,beat){
+      if(!prefs().sound||scene.cancelled||root.document.hidden||!scene.stage?.isConnected)return;
+      const epoch=audioEpoch;
       try{
         const C=root.AudioContext||root.webkitAudioContext;if(!C)return;
-        const audio=new C(),o=audio.createOscillator(),g=audio.createGain();
-        o.type='sine';o.frequency.value=620;g.gain.value=.016;
-        o.connect(g);g.connect(audio.destination);o.start();
-        g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.055);
-        o.stop(audio.currentTime+.06);o.onended=()=>audio.close();
+        if(!audio||audio.state==='closed')audio=new C();
+        if(audio.state!=='running')await audio.resume();
+        if(epoch!==audioEpoch||active!==scene||!prefs().sound||root.document.hidden||!scene.stage?.isConnected)return;
+        const t=audio.currentTime;
+        if(!sceneAudio){
+          const master=audio.createGain();master.gain.setValueAtTime(0,t);master.gain.linearRampToValueAtTime(.075,t+.25);master.connect(audio.destination);
+          sceneAudio={master,sources:[],nodes:[master]};
+          if(scene.model.id==='signal'){
+            const length=audio.sampleRate*2,buffer=audio.createBuffer(1,length,audio.sampleRate),data=buffer.getChannelData(0);let seed=7137,prev=0;
+            for(let i=0;i<length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;prev=.61*prev+.39*(seed/4294967296*2-1);data[i]=prev;}
+            for(let i=0;i<256;i++){data[i]*=i/256;data[length-1-i]*=i/256;}
+            const rain=audio.createBufferSource(),filter=audio.createBiquadFilter(),g=audio.createGain();
+            rain.buffer=buffer;rain.loop=true;filter.type='bandpass';filter.frequency.value=1150;filter.Q.value=.55;g.gain.value=.42;
+            rain.connect(filter);filter.connect(g);g.connect(master);rain.start();sceneAudio.sources.push(rain);sceneAudio.nodes.push(rain,filter,g);
+            const hum=audio.createOscillator(),hg=audio.createGain();hum.frequency.value=55;hg.gain.value=.10;hum.connect(hg);hg.connect(master);hum.start();sceneAudio.sources.push(hum);sceneAudio.nodes.push(hum,hg);
+          }
+        }
+        const bus=sceneAudio,o=audio.createOscillator(),g=audio.createGain();
+        const freq=scene.model.phase==='win'?740:scene.model.phase==='loss'?220:beat.who==='MARA'?470:620;
+        o.type='sine';o.frequency.setValueAtTime(freq,t);o.frequency.linearRampToValueAtTime(freq*1.18,t+.095);
+        g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.18,t+.025);g.gain.exponentialRampToValueAtTime(.001,t+.13);
+        o.connect(g);g.connect(bus.master);bus.sources.push(o);bus.nodes.push(o,g);o.start(t);o.stop(t+.14);
+        o.onended=()=>{try{o.disconnect();g.disconnect();}catch(_){}bus.sources=bus.sources.filter(n=>n!==o);bus.nodes=bus.nodes.filter(n=>n!==o&&n!==g);};
       }catch(_){}
     }
     function run(model,{onDone,onExit,readState}={}){
@@ -2896,32 +2964,42 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
         '<div class="cinema-actions"><button id="cinemaNext" class="btn primary">Suivant ›</button><button id="cinemaExit" class="btn ghost">Retour</button></div>'+
         '<p class="cinema-help">Touchez « Suivant » pour afficher immédiatement toute la phrase, puis avancer. Les effets peuvent être désactivés.</p></div>');
       const next=app.querySelector('#cinemaNext'),line=app.querySelector('#cinemaLine'),speaker=app.querySelector('#cinemaSpeaker');
-      const counter=app.querySelector('#cinemaCounter');
+      const counter=app.querySelector('#cinemaCounter'),stage=app.querySelector('.cinema-stage');
+      scene.stage=stage;
+      if(model.id==='signal'){stage.dataset.premiumScene='signal';stage.dataset.premiumPhase=model.phase;}
+      scene.observer=new MutationObserver(()=>{if(!stage.isConnected&&active===scene)cancel();});
+      scene.observer.observe(app,{childList:true});
+      scene.onVisibility=()=>{if(root.document.hidden)stopAudio();};
+      root.document.addEventListener('visibilitychange',scene.onVisibility);
+      const shotLabels={establish:'01 / KABUKI · EXTÉRIEUR',arrival:'02 / CARGO · INDICE',event:'03 / TRANSMISSION MARA',lesson:'04 / BRIEFING',decision:'05 / CHOIX',pre_duel:'PRÉPARATION DU DUEL',choice_a:'CONSÉQUENCE A',choice_b:'CONSÉQUENCE B',win:'RAPPORT · VICTOIRE',loss:'RAPPORT · DÉFAITE'};
       const step=()=>{
         if(scene.cancelled)return;
         if(scene.timer)clearTimeout(scene.timer);
         const beat=model.beats[scene.step],who=VOICE[beat.who]||{name:'RÉSEAU',color:'#69e2f3'};
         speaker.textContent=who.name;speaker.style.color=who.color;
+        if(model.id==='signal'){stage.dataset.premiumShot=beat.slot||'transmission';stage.dataset.premiumSpeaker=beat.who;}
         if(beat.art){
           app.querySelector('.cinema-stage').classList.add('personal-scene');
           const img=document.createElement('img');img.src=beat.art;img.alt='Illustration : '+model.title+' · '+beat.slot;img.dataset.storyFrame=beat.slot;
-          app.querySelector('.cinema-background').replaceChildren(img);
+          const bg=app.querySelector('.cinema-background');bg.replaceChildren(img);
+          if(model.id==='signal'){const label=document.createElement('span');label.className='p1-shot-label';label.setAttribute('aria-hidden','true');label.textContent=shotLabels[beat.slot]||'TRANSMISSION';bg.append(label);}
           app.querySelector('.cinema-portrait')?.remove();app.querySelector('.cinema-card-art')?.remove();
         }
         const avatar=app.querySelector('.cinema-portrait');if(avatar){avatar.dataset.cinemaVoice=beat.who in VOICE?beat.who:'SYSTEM';}
         counter.textContent=String(scene.step+1).padStart(2,'0')+' / '+String(model.beats.length).padStart(2,'0');
         line.textContent='';scene.visible='';scene.typing=true;
         next.textContent=scene.step===model.beats.length-1?'Continuer l’histoire →':'Suivant ›';
-        const settings=prefs();if(!settings.typewriter||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+        const settings=prefs();playSound(scene,beat);if(!settings.typewriter||app.classList.contains('prime-quiet-motion')||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
           line.textContent=beat.text;scene.visible=beat.text;scene.typing=false;return;
         }
         let i=0;const tick=()=>{
           if(scene.cancelled||active!==scene)return;
+          if(!stage.isConnected){cancel();return;}
           i=Math.min(beat.text.length,i+2);line.textContent=beat.text.slice(0,i);scene.visible=line.textContent;
           scene.typing=i<beat.text.length;
           if(scene.typing)scene.timer=setTimeout(tick,Math.max(13,settings.speed));
         };
-        tick();playSound();
+        tick();
       };
       const advance=()=>{
         if(scene.cancelled)return;
@@ -2945,6 +3023,7 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
       app.querySelector('#cinemaSound').onclick=()=>{
         const p=prefs();savePrefs({...p,sound:!p.sound});
         app.querySelector('#cinemaSound').textContent=p.sound?'Son : coupé':'Son : actif';
+        if(p.sound)stopAudio();else playSound(scene,model.beats[scene.step]);
       };
       step();
     }
@@ -8747,7 +8826,7 @@ function cityContract(id,phase='brief'){
  const choices=phase==='investigate'&&!route?'<div class="city-branch"><h3>'+esc(branch.question)+'</h3>'+branch.options.map((o,i)=>'<button class="btn '+(i===0?'primary':'ghost')+'" data-city-route="'+i+'">'+esc(o.label)+'</button>').join('')+'</div>':'';
 
  const buttons=won?'<button class="btn primary" id="cityContractBack">Retour aux contrats</button>':phase==='launch'?'<button class="btn primary" id="cityFight">Lancer le duel</button><button class="btn ghost" id="cityContractBack">Plus tard</button>':phase==='decline'?'<button class="btn primary" id="cityContractBack">Retour aux contrats</button>':(x.accepted.includes(id)?((phase==='investigate'||phase==='reaction')?(route?'<button class="btn primary" id="cityContractPrepare">Préparer le duel</button>':choices):'<button class="btn primary" id="cityInvestigate">Inspecter les lieux</button>'):'<button class="btn primary" id="cityAccept">Accepter le contrat</button>')+'<button class="btn ghost" id="cityDecline">Refuser / reporter</button><button class="btn ghost" id="cityContractBack">Retour</button>';
- mount('<div class="screen city-screen city-contract-screen">'+topbar(c.title,'city')+'<div class="scroll pad city-scroll"><div class="city-scene-toolbar"><span>CONTRAT // '+esc(c.title)+'</span><button class="btn ghost" id="cityArtView" aria-pressed="false">Agrandir l’illustration</button><button class="btn ghost" id="citySceneSound" aria-pressed="'+x.sound+'">Son : '+(x.sound?'actif':'coupé')+'</button></div>'+citySceneMeta(phase,won)+'<section class="city-dialogue">'+(src?'<img class="city-picture" data-city-art="'+esc(custom?artKey:'campaign-fallback')+'" src="'+esc(src)+'" alt="'+esc(c.place)+'">':'<div class="city-picture city-fallback" role="img" aria-label="'+esc(c.place)+'">'+window.StoryCinema283.svgCity(c.place,c.chapter)+'</div>')+'<div class="city-dialogue-copy" data-city-phase="'+esc(phase)+'">'+(portrait?'<img class="city-portrait" src="'+esc(portrait)+'" alt="'+esc(c.npc)+'">':'')+'<p class="prime-scene-label">'+esc(sceneLabel)+'</p><small>'+esc(c.place)+'</small><h2>'+esc(c.npc)+'</h2>'+intel+'<p class="city-dialogue-text">'+esc(text)+'</p>'+(won||phase==='loss'?cityRewardHTML(c.credits,c.xp,1,won):'<p class="city-reward">CONTRAT : '+c.credits+' €$ RPG · '+c.xp+' XP</p>')+ '<div class="prime-dialogue-actions" role="group" aria-label="Actions du contrat">'+buttons+'</div></div></section></div></div>');
+ mount('<div class="screen city-screen city-contract-screen"'+(id==='jackie'?' data-premium-contract="jackie"':'')+'>'+topbar(c.title,'city')+'<div class="scroll pad city-scroll"><div class="city-scene-toolbar"><span>CONTRAT // '+esc(c.title)+'</span><button class="btn ghost" id="cityArtView" aria-pressed="false">Agrandir l’illustration</button><button class="btn ghost" id="citySceneSound" aria-pressed="'+x.sound+'">Son : '+(x.sound?'actif':'coupé')+'</button></div>'+citySceneMeta(phase,won)+'<section class="city-dialogue">'+(src?'<img class="city-picture" data-city-art="'+esc(custom?artKey:'campaign-fallback')+'" src="'+esc(src)+'" alt="'+esc(c.place)+'">':'<div class="city-picture city-fallback" role="img" aria-label="'+esc(c.place)+'">'+window.StoryCinema283.svgCity(c.place,c.chapter)+'</div>')+'<div class="city-dialogue-copy" data-city-phase="'+esc(phase)+'">'+(portrait?'<img class="city-portrait" src="'+esc(portrait)+'" alt="'+esc(c.npc)+'">':'')+'<p class="prime-scene-label">'+esc(sceneLabel)+'</p><small>'+esc(c.place)+'</small><h2>'+esc(c.npc)+'</h2>'+intel+'<p class="city-dialogue-text">'+esc(text)+'</p>'+(won||phase==='loss'?cityRewardHTML(c.credits,c.xp,1,won):'<p class="city-reward">CONTRAT : '+c.credits+' €$ RPG · '+c.xp+' XP</p>')+ '<div class="prime-dialogue-actions" role="group" aria-label="Actions du contrat">'+buttons+'</div></div></section></div></div>');
  const contractView=app.querySelector('.city-screen');
  const refreshContractArt=()=>{
   if(!contractView?.isConnected)return;
