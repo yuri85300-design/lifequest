@@ -1883,7 +1883,12 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
 .city-map-panel{margin:14px 0;border:1px solid #367b91;border-radius:9px;background:#0b1a29;overflow:hidden}
 .city-map-heading{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:10px;color:#ffe155;font-weight:800}
 .city-map-heading small{color:#83b9c4;font-weight:400}
-.city-map{position:relative;aspect-ratio:5/3;min-height:260px;max-height:480px;isolation:isolate}
+.city-map{position:relative;width:100%;max-width:100%;min-width:0;aspect-ratio:5/3;min-height:260px;max-height:480px;isolation:isolate}
+/* An auto-width ratio box with min-height:260px transfers a 433px minimum
+   width through its aspect ratio. Explicit inline sizing keeps the entire
+   map and its percentage-positioned pins inside the mobile panel. */
+.city-map-panel,.city-map-detail{min-width:0;max-width:100%}
+.city-map>svg{display:block;max-width:100%}
 .city-map>svg{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
 .city-map-pin{position:absolute;transform:translate(-50%,-50%);min-width:28px;min-height:28px;border:1px solid #4f8795;border-radius:50%;background:#102333;color:#b9d2dc;font-size:12px;font-weight:900;z-index:1;box-shadow:0 0 0 2px #07121d}
 .city-map-pin.open{color:#090f13;background:#ffe155;border-color:#ffe155}
