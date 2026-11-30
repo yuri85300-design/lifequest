@@ -2130,6 +2130,17 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
  .cinema-stage[data-premium-scene="signal"] .cinema-dialogue p{font-size:14px;line-height:1.45}
  .cinema-stage[data-premium-scene="signal"] .cinema-background .p1-shot-label{top:auto;bottom:10px}
 }
+/* Optional film: never covers game controls or advances the story. */
+.cinema-stage[data-premium-scene="signal"] .cinema-background .p1-film-poster,
+.cinema-stage[data-premium-scene="signal"] .cinema-background .p1-film-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#050910;z-index:0;pointer-events:none}
+.cinema-stage[data-premium-scene="signal"] .cinema-background .p1-film-video[hidden],#cinemaMotion[hidden]{display:none!important}
+.prime-quiet-motion #cinemaMotion{display:none!important}
+@media(prefers-reduced-motion:reduce){#cinemaMotion{display:none!important}.p1-film-video{display:none!important}}
+.prime-film-import{min-width:0;display:grid;gap:7px;padding:10px;border:1px solid #467384;background:#0b1926;border-radius:6px}
+.prime-film-import label{font-weight:800;color:#a5eaf0}
+.prime-film-import input{width:100%;min-width:0;font:inherit;color:inherit}
+.prime-film-import input::file-selector-button{min-height:38px;margin-right:8px;border:1px solid #6d9eaf;border-radius:4px;background:#142e3d;color:#e5f5f8;cursor:pointer}
+.prime-film-import p{margin:0;font-size:12px;overflow-wrap:anywhere}
 /* end PRIME visual pass */
 </style></head>
 <body><div id="app"></div>
@@ -2845,6 +2856,84 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
       tx.oncomplete=()=>resolve([a.result||{},h.result===true]);tx.onabort=tx.onerror=()=>reject(tx.error);
     });setArt(data[0],data[1]);return Object.keys(PERSONAL_STORY_ART).length;}finally{db.close();}
   }
+  // Optional personal film layer, independent from the signed HQ archive and game state.
+  let filmFrames=null,filmTask=null,filmImporting=false;
+  const FILM_KEY='signalFilmV1';
+  async function loadFilm(){
+    if(filmFrames)return filmFrames;
+    if(filmTask)return filmTask;
+    filmTask=(async()=>{
+      let db;
+      try{
+        db=await openArtDB();
+        const raw=await new Promise((resolve,reject)=>{
+          const tx=db.transaction('packs','readonly'),req=tx.objectStore('packs').get(FILM_KEY);
+          tx.oncomplete=()=>resolve(req.result);tx.onabort=tx.onerror=()=>reject(tx.error);
+        });
+        filmFrames=raw&&ART_SLOTS.every(slot=>raw[slot]?.video instanceof Blob&&raw[slot]?.poster instanceof Blob)?raw:{};
+      }catch(_){filmFrames={};}finally{db?.close();}
+      return filmFrames;
+    })().finally(()=>{filmTask=null;});
+    return filmTask;
+  }
+  function filmBlob(value,type,limit){
+    if(typeof value!=='string'||value.length>Math.ceil(limit/3)*4||!value.length||value.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(value))throw Error('Ressource film invalide.');
+    const binary=atob(value),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+    if(bytes.length>limit)throw Error('Ressource trop volumineuse.');
+    if(type==='video/mp4'&&(bytes.length<16||String.fromCharCode(...bytes.slice(4,8))!=='ftyp'))throw Error('Conteneur MP4 invalide.');
+    if(type==='image/webp'&&(bytes.length<16||String.fromCharCode(...bytes.slice(0,4))!=='RIFF'||String.fromCharCode(...bytes.slice(8,12))!=='WEBP'))throw Error('Image WebP invalide.');
+    return new Blob([bytes],{type});
+  }
+  async function verifyFilmClip(video,poster,provisional){
+    const still=URL.createObjectURL(poster),movie=URL.createObjectURL(video),im=new Image(),v=document.createElement('video');let timer;
+    try{
+      im.src=still;await im.decode();
+      if(im.naturalWidth<(provisional?180:640)||im.naturalHeight<(provisional?100:360)||im.naturalWidth>2048||im.naturalHeight>2048)throw Error('Dimensions du poster invalides.');
+      v.preload='metadata';v.muted=true;v.playsInline=true;
+      await new Promise((resolve,reject)=>{
+        v.onloadedmetadata=resolve;v.onerror=()=>reject(Error('Vidéo non lisible sur cet appareil.'));
+        timer=setTimeout(()=>reject(Error('Délai de décodage vidéo dépassé.')),8000);v.src=movie;
+      });
+      if(v.videoWidth<640||v.videoHeight<360||v.videoWidth>1920||v.videoHeight>1080||!Number.isFinite(v.duration)||v.duration<.5||v.duration>30)throw Error('Dimensions ou durée de la vidéo invalides.');
+    }finally{clearTimeout(timer);v.onloadedmetadata=v.onerror=null;v.removeAttribute('src');v.load();URL.revokeObjectURL(still);URL.revokeObjectURL(movie);}
+  }
+  async function importFilm(file){
+    if(filmImporting)throw Error('Une importation est déjà en cours.');
+    if(!file||file.size>30*1024*1024)throw Error('Pack film absent ou trop volumineux (30 Mo maximum).');
+    filmImporting=true;let db;
+    try{
+      await loadFilm();
+      const pack=JSON.parse(await file.text()),frames=pack?.frames;
+      if(pack?.schema!==1||pack.kind!=='prime-signal-film'||pack.chapter!=='signal'||!frames||Array.isArray(frames)||Object.keys(frames).length!==10)throw Error('Pack film du chapitre 1 incompatible.');
+      const clean={};
+      for(const slot of ART_SLOTS){
+        const item=frames[slot];
+        if(!item||typeof item.provisional!=='boolean'||(item.provisional&&slot!=='loss'))throw Error('Plan incomplet : '+slot);
+        const video=filmBlob(item.video,'video/mp4',2.6*1024*1024),poster=filmBlob(item.poster,'image/webp',600*1024);
+        await verifyFilmClip(video,poster,item.provisional);
+        clean[slot]={video,poster,provisional:item.provisional};
+      }
+      db=await openArtDB();
+      await new Promise((resolve,reject)=>{
+        const tx=db.transaction('packs','readwrite');tx.objectStore('packs').put(clean,FILM_KEY);
+        tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(tx.error||Error('Écriture interrompue.'));
+      });
+      filmFrames=clean;return 10;
+    }finally{db?.close();filmImporting=false;}
+  }
+  function bindFilm(scope){
+    const input=scope.querySelector('[data-film-import]'),status=scope.querySelector('[data-film-status]');
+    if(!input||!status)return;
+    const describe=frames=>Object.keys(frames).length===10?'Film du chapitre 1 : 10/10 plans installés hors connexion'+(frames.loss.provisional?' · défaite provisoire.':'.'):'Film du chapitre 1 : pack facultatif non installé.';
+    loadFilm().then(frames=>{if(status.isConnected&&!input.disabled)status.textContent=describe(frames);});
+    input.onchange=async()=>{
+      const file=input.files?.[0];if(!file)return;
+      input.disabled=true;status.textContent='Vérification et installation des dix plans…';
+      try{await importFilm(file);status.textContent=describe(filmFrames);}
+      catch(e){status.textContent='Import refusé : '+(e.message||'pack invalide')+' · ressources précédentes conservées.';}
+      finally{input.disabled=false;input.value='';}
+    };
+  }
   async function importArt(file){
     if(!file||file.size>30*1024*1024)throw Error('Pack absent ou trop volumineux (30 Mo maximum).');
     const p=JSON.parse(await file.text());
@@ -2908,7 +2997,37 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
         setTimeout(()=>old.nodes.forEach(n=>{try{n.disconnect();}catch(_){}}),150);
       }catch(_){}
     }
-    function cancel(){if(active){active.cancelled=true;if(active.timer)clearTimeout(active.timer);active.observer?.disconnect();if(active.onVisibility)root.document.removeEventListener('visibilitychange',active.onVisibility);active=null;}stopAudio();}
+    function clearFilmShot(scene){
+      const media=scene?.filmMedia;if(!media)return;
+      scene.filmMedia=null;media.video.pause();
+      media.video.onloadeddata=media.video.onerror=media.video.onended=null;media.video.removeAttribute('src');media.video.load();media.video.remove();
+      media.poster.remove();for(const url of media.urls)URL.revokeObjectURL(url);
+    }
+    const quietFilm=()=>app.classList.contains('prime-quiet-motion')||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    function syncFilm(scene){
+      const media=scene.filmMedia,v=media?.video;if(!v)return;
+      const paused=quietFilm()||root.document.hidden||media.userPaused;
+      v.hidden=quietFilm()||!media.ready||media.failed;
+      if(paused||media.failed){v.pause();return;}
+      if(!v.ended)v.play().catch(()=>{v.hidden=true;});
+    }
+    async function attachFilmShot(scene,beat,bg,stepIndex){
+      const frames=await loadFilm();
+      if(active!==scene||scene.cancelled||scene.step!==stepIndex||!bg.isConnected)return;
+      const entry=frames[beat.slot];if(!entry)return;
+      clearFilmShot(scene);
+      const posterURL=URL.createObjectURL(entry.poster),videoURL=URL.createObjectURL(entry.video);
+      const poster=document.createElement('img');poster.className='p1-film-poster';poster.alt='';poster.setAttribute('aria-hidden','true');poster.src=posterURL;
+      const v=document.createElement('video');v.className='p1-film-video';v.muted=true;v.defaultMuted=true;v.playsInline=true;v.preload='auto';v.hidden=true;v.setAttribute('aria-hidden','true');
+      const media=scene.filmMedia={poster,video:v,urls:[posterURL,videoURL],ready:false,failed:false,userPaused:false};
+      const button=scene.motionButton;
+      if(button){button.hidden=false;button.textContent='Pause du plan';button.setAttribute('aria-pressed','false');}
+      v.onloadeddata=()=>{if(scene.filmMedia===media){media.ready=true;syncFilm(scene);}};
+      v.onended=()=>{if(scene.filmMedia===media&&button)button.textContent='Rejouer le plan';};
+      v.onerror=()=>{if(scene.filmMedia===media){media.failed=true;v.hidden=true;if(button)button.hidden=true;}};
+      bg.append(poster,v);v.src=videoURL;syncFilm(scene);
+    }
+    function cancel(){if(active){clearFilmShot(active);active.cancelled=true;if(active.timer)clearTimeout(active.timer);active.observer?.disconnect();if(active.motionQuery&&active.motionChange)active.motionQuery.removeEventListener?.('change',active.motionChange);if(active.onVisibility)root.document.removeEventListener('visibilitychange',active.onVisibility);active=null;}stopAudio();}
     async function playSound(scene,beat){
       if(!prefs().sound||scene.cancelled||root.document.hidden||!scene.stage?.isConnected)return;
       const epoch=audioEpoch;
@@ -2967,14 +3086,27 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
       const counter=app.querySelector('#cinemaCounter'),stage=app.querySelector('.cinema-stage');
       scene.stage=stage;
       if(model.id==='signal'){stage.dataset.premiumScene='signal';stage.dataset.premiumPhase=model.phase;}
-      scene.observer=new MutationObserver(()=>{if(!stage.isConnected&&active===scene)cancel();});
-      scene.observer.observe(app,{childList:true});
-      scene.onVisibility=()=>{if(root.document.hidden)stopAudio();};
+      scene.observer=new MutationObserver(()=>{if(!stage.isConnected&&active===scene)cancel();else if(active===scene)syncFilm(scene);});
+      scene.observer.observe(app,{childList:true,attributes:true,attributeFilter:['class']});
+      scene.motionQuery=root.matchMedia?.('(prefers-reduced-motion: reduce)');
+      scene.motionChange=()=>syncFilm(scene);scene.motionQuery?.addEventListener?.('change',scene.motionChange);
+      scene.onVisibility=()=>{if(root.document.hidden)stopAudio();syncFilm(scene);};
+      if(model.id==='signal'){
+        const button=document.createElement('button');button.id='cinemaMotion';button.type='button';button.hidden=true;button.textContent='Pause du plan';button.setAttribute('aria-pressed','false');
+        app.querySelector('.cinema-controls').append(button);scene.motionButton=button;
+        button.onclick=()=>{
+          const media=scene.filmMedia;if(!media||quietFilm())return;
+          if(media.video.ended){media.video.currentTime=0;media.userPaused=false;}
+          else media.userPaused=!media.userPaused;
+          button.textContent=media.userPaused?'Reprendre le plan':'Pause du plan';button.setAttribute('aria-pressed',String(media.userPaused));syncFilm(scene);
+        };
+      }
       root.document.addEventListener('visibilitychange',scene.onVisibility);
       const shotLabels={establish:'01 / KABUKI · EXTÉRIEUR',arrival:'02 / CARGO · INDICE',event:'03 / TRANSMISSION MARA',lesson:'04 / BRIEFING',decision:'05 / CHOIX',pre_duel:'PRÉPARATION DU DUEL',choice_a:'CONSÉQUENCE A',choice_b:'CONSÉQUENCE B',win:'RAPPORT · VICTOIRE',loss:'RAPPORT · DÉFAITE'};
       const step=()=>{
         if(scene.cancelled)return;
         if(scene.timer)clearTimeout(scene.timer);
+        clearFilmShot(scene);if(scene.motionButton)scene.motionButton.hidden=true;
         const beat=model.beats[scene.step],who=VOICE[beat.who]||{name:'RÉSEAU',color:'#69e2f3'};
         speaker.textContent=who.name;speaker.style.color=who.color;
         if(model.id==='signal'){stage.dataset.premiumShot=beat.slot||'transmission';stage.dataset.premiumSpeaker=beat.who;}
@@ -2982,7 +3114,7 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
           app.querySelector('.cinema-stage').classList.add('personal-scene');
           const img=document.createElement('img');img.src=beat.art;img.alt='Illustration : '+model.title+' · '+beat.slot;img.dataset.storyFrame=beat.slot;
           const bg=app.querySelector('.cinema-background');bg.replaceChildren(img);
-          if(model.id==='signal'){const label=document.createElement('span');label.className='p1-shot-label';label.setAttribute('aria-hidden','true');label.textContent=shotLabels[beat.slot]||'TRANSMISSION';bg.append(label);}
+          if(model.id==='signal'){const label=document.createElement('span');label.className='p1-shot-label';label.setAttribute('aria-hidden','true');label.textContent=shotLabels[beat.slot]||'TRANSMISSION';bg.append(label);attachFilmShot(scene,beat,bg,scene.step).catch(()=>{});}
           app.querySelector('.cinema-portrait')?.remove();app.querySelector('.cinema-card-art')?.remove();
         }
         const avatar=app.querySelector('.cinema-portrait');if(avatar){avatar.dataset.cinemaVoice=beat.who in VOICE?beat.who:'SYSTEM';}
@@ -3029,7 +3161,7 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
     }
     return {run,cancel,prefs,wasSeen,makeModel};
   }
-  const api={VOICE,DISTRICTS,ACTS,makeModel,svgCity,create,loadArt,importArt,hasPersonalArt:id=>Boolean(PERSONAL_STORY_ART[id]),frameArt:(id,slot)=>PERSONAL_STORY_ART[id]?.[slot]||null,homePanorama,artCount:()=>Object.keys(PERSONAL_STORY_ART).length,installHQ,isHQ:()=>artHQ,ensureHQ,bindHQ};
+  const api={VOICE,DISTRICTS,ACTS,makeModel,svgCity,create,loadArt,importArt,loadFilm,importFilm,bindFilm,hasPersonalArt:id=>Boolean(PERSONAL_STORY_ART[id]),frameArt:(id,slot)=>PERSONAL_STORY_ART[id]?.[slot]||null,homePanorama,artCount:()=>Object.keys(PERSONAL_STORY_ART).length,installHQ,isHQ:()=>artHQ,ensureHQ,bindHQ};
   root.StoryCinema283=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
@@ -8512,6 +8644,7 @@ function homeMenu() {
     <div class="body prime-menu-scroll"><div class="acts">
       <button type="button" class="prime-update-button" data-prime-update>↻ Mise à jour · Vérifier sur GitHub</button>
       <p data-hq-status role="status"></p><button type="button" class="btn ghost" data-hq-retry hidden>Reprendre la mise à jour</button>
+      <div class="prime-film-import"><label for="primeFilmFile">Film interactif · chapitre 1 (.json)</label><input id="primeFilmFile" data-film-import type="file" accept=".json,application/json"><p data-film-status role="status">Vérification du pack local…</p></div>
       <button type="button" class="btn ghost" data-nav="rules">Règles &amp; aide</button>
       <button type="button" class="btn ghost" data-comfort-large>Texte agrandi : ${typeof Comfort!=='undefined'&&Comfort.read().large?'activé':'désactivé'}</button>
       <button type="button" class="btn ghost" data-comfort-quiet>Réduire les animations : ${typeof Comfort!=='undefined'&&Comfort.read().quiet?'activé':'désactivé'}</button>
@@ -8519,7 +8652,7 @@ function homeMenu() {
       <button type="button" class="btn ghost" data-close-home-menu>Fermer le menu</button>
     </div></div>`);
   sc.querySelector('.sheet').setAttribute('aria-labelledby','prime-home-menu-title');
-  window.StoryCinema283.bindHQ(sc);
+  window.StoryCinema283.bindHQ(sc);window.StoryCinema283.bindFilm(sc);
 
   sc.querySelector('[data-comfort-large]').onclick=()=>{Comfort.toggle('large');closeSheet();homeMenu();};
   sc.querySelector('[data-comfort-quiet]').onclick=()=>{Comfort.toggle('quiet');closeSheet();homeMenu();};
