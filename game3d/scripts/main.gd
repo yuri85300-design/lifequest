@@ -28,10 +28,16 @@ var menu: Control
 var deck_names := {}
 var deck_pick := ["rockers", "voodoo"]
 var shake := 0.0
+var chars := [null, null]
+var editor := DeckEditor3D.new()
+var editing := false
+var custom := {}
+const CAM_EDIT := Vector3(0, 2.6, 8.4)
 var intro_t := 0.0
 var idle_t := 0.0
 const CAM_HOME := Vector3(0, 4.7, 6.6)
 var _click_test := false
+var _editor_test := false
 var _click_result := ""
 const DICE := preload("res://assets/dice.glb")
 
@@ -42,6 +48,7 @@ func _ready() -> void:
 		if a.begins_with("--shot-frame="): shot_frame = int(a.substr(13))
 		if a == "--autoplay": _autoplay = true
 		if a == "--click-test": _click_test = true
+		if a == "--editor-test": _editor_test = true
 	_build_world()
 	_build_ui()
 	sfx = Sfx.new()
@@ -148,7 +155,10 @@ func _process(d: float) -> void:
 		var damp := clampf(1.0 - age / 1.1, 0.0, 1.0)      # tumble ~1 s, then settle and slowly turn
 		dn.rotation += (spin * damp + Vector3(0, 0.4, 0) * (1.0 - damp)) * d
 		(dn.get_node("val") as Label3D).visible = age > 0.9
-	if intro_t < 1.0:
+	if editing:
+		cam.position = cam.position.lerp(CAM_EDIT, clampf(d * 4.0, 0.0, 1.0))
+		cam.look_at(Vector3(0, 2.5, 0), Vector3.UP)
+	elif intro_t < 1.0:
 		intro_t = minf(1.0, intro_t + d / 2.6)
 		var k := 1.0 - pow(1.0 - intro_t, 3.0)
 		var from := Vector3(-9.0, 11.0, 11.0)
@@ -179,14 +189,19 @@ func _on_message(m: Dictionary) -> void:
 			bridge.send({"cmd": "decks"})
 		"decks":
 			for k in m["decks"]: deck_names[k] = m["decks"][k]["name"]
-			if _autoplay or _click_test: _start_duel()
+			if _editor_test: _run_editor_test()
+			elif _autoplay or _click_test: _start_duel()
 			else: _show_menu()
 		"fx": _on_fx(m)
+		"valid": editor.on_valid(m.get("errors", []))
 		"state": _render_state(m["state"])
 		"log": log_label.append_text(String(m["msg"]) + "\n")
 		"ask": _show_ask(m)
 		"over":
 			sfx.play("win" if int(m.get("winner", 1)) == 0 else "lose")
+			var w := int(m.get("winner", 1))
+			if chars[w]: chars[w].victory()
+			if chars[1 - w]: chars[1 - w].defeat()
 			title_label.text = "Partie terminée : %s" % m.get("reason", "")
 			_clear_options()
 		"error": hud.text = "Erreur moteur : %s" % m.get("msg", "")
@@ -217,15 +232,22 @@ func _show_menu() -> void:
 	sub.text = "Duel 3D — les règles viennent du moteur audité"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
+	custom = DeckEditor3D.load_all()
 	var ids: Array = deck_names.keys()
+	for cn in custom: ids.append("custom:" + cn)
 	for who in 2:
 		var ob := OptionButton.new()
 		ob.custom_minimum_size = Vector2(480, 44)
 		for i in ids.size():
-			ob.add_item(("Votre deck : " if who == 0 else "Deck de l'IA : ") + String(deck_names[ids[i]]), i)
+			ob.add_item(("Votre deck : " if who == 0 else "Deck de l'IA : ") + (String(deck_names[ids[i]]) if deck_names.has(ids[i]) else "★ " + String(ids[i]).substr(7)), i)
 			if ids[i] == deck_pick[who]: ob.select(i)
 		ob.item_selected.connect(func(idx): deck_pick[who] = ids[idx])
 		v.add_child(ob)
+	var ed := Button.new()
+	ed.text = "Éditeur de decks 3D"
+	ed.custom_minimum_size = Vector2(480, 48)
+	ed.pressed.connect(_open_editor)
+	v.add_child(ed)
 	var go := Button.new()
 	go.text = "Lancer le duel"
 	go.custom_minimum_size = Vector2(480, 60)
@@ -246,7 +268,12 @@ func _start_duel() -> void:
 	sfx.play("click")
 	sfx.start_music()
 	log_label.clear()
-	bridge.send({"cmd": "new", "deck0": deck_pick[0], "deck1": deck_pick[1], "seed": int(Time.get_unix_time_from_system()) % 100000 if not (_autoplay or _click_test) else 11})
+	_spawn_characters()
+	var msg := {"cmd": "new", "deck0": deck_pick[0], "deck1": deck_pick[1], "seed": int(Time.get_unix_time_from_system()) % 100000 if not (_autoplay or _click_test) else 11}
+	for i in 2:
+		if String(deck_pick[i]).begins_with("custom:"):
+			msg["deck%dobj" % i] = DeckEditor3D.load_all().get(String(deck_pick[i]).substr(7), {})
+	bridge.send(msg)
 
 func _node_of(uid) -> Card3D:
 	if uid == null: return null
@@ -258,10 +285,12 @@ func _on_fx(m: Dictionary) -> void:
 	match String(m.get("name", "")):
 		"play", "call":
 			sfx.play("play")
+			if chars[who]: chars[who].gesture()
 			var n := _node_of(d.get("uid"))
 			if n: n.flash(Color(0.2, 0.9, 1.0) if who == 0 else Color(1.0, 0.3, 0.6)); burst(n.target_pos, Color(0.3, 0.9, 1.0), 14) if n else null
 		"attack":
 			sfx.play("attack")
+			if chars[who]: chars[who].gesture()
 			var a := _node_of(d.get("uid"))
 			var t := _node_of(d.get("tuid"))
 			var dest := t.target_pos if t else Vector3(0, 0, -2.8 if who == 0 else 2.8)
@@ -273,7 +302,10 @@ func _on_fx(m: Dictionary) -> void:
 			for k in ["uid", "tuid"]:
 				var n2 := _node_of(d.get(k))
 				if n2: burst(n2.target_pos + Vector3(0, 0.3, 0), Color(1.0, 0.8, 0.2), 22)
-		"defeat": sfx.play("defeat"); shake = 0.22
+		"defeat":
+			sfx.play("defeat")
+			shake = 0.22
+			if chars[who]: chars[who].flinch()
 		"roll", "steal": sfx.play("roll")
 		"turn":
 			sfx.play("click")
@@ -559,3 +591,61 @@ func _dust() -> void:
 	p.gravity = Vector3.ZERO
 	p.position = Vector3(0, 1.8, 0)
 	add_child(p)
+
+func _spawn_characters() -> void:
+	for c in chars:
+		if c: c.queue_free()
+	var spots := [Vector3(-4.7, 0.0, 1.0), Vector3(0.0, 0.0, -4.7)]
+	for i in 2:
+		var ch := Character3D.new()
+		ch.setup(Character3D.archetype_for(deck_pick[i]))
+		add_child(ch)
+		ch.position = spots[i]
+		ch.scale = Vector3.ONE * 1.25
+		ch.face(Vector3(0, 0, 0) if i == 0 else Vector3(0, 0, 6))
+		ch.look_target = Vector3(0, 0, 0)
+		chars[i] = ch
+
+func _open_editor() -> void:
+	if menu: menu.visible = false
+	for c in nodes.values(): c.queue_free()
+	nodes.clear()
+	board.visible = false
+	editing = true
+	if editor.get_parent() == null:
+		add_child(editor)
+		editor.closed.connect(_close_editor)
+	editor.open(bridge, cam, cards, sfx)
+
+func _close_editor() -> void:
+	editing = false
+	board.visible = true
+	if menu:
+		menu.queue_free()
+		menu = null
+	_show_menu()
+
+## --editor-test: uses the real mouse path (project card to screen, ray-cast back, click) to build a deck.
+func _run_editor_test() -> void:
+	_open_editor()
+	await get_tree().create_timer(1.2).timeout
+	var clicked := 0
+	for pass_ in ["Legend", "Tous"]:
+		editor.type_filter = pass_
+		editor.page = 0
+		editor._apply_filters()
+		await get_tree().create_timer(0.8).timeout
+		for c in editor.wall.get_children():
+			var sp := cam.unproject_position((c as Card3D).global_position)
+			var hit := editor._card_at(sp)
+			if hit == c:
+				editor.add_card(c.card_id)
+				clicked += 1
+			if pass_ == "Legend" and editor.deck["legends"].size() >= 3: break
+			if pass_ == "Tous" and editor.deck["main"].size() >= 8: break
+	await get_tree().create_timer(0.8).timeout
+	print("EDITORTEST legends=", editor.deck["legends"].size(), " main=", editor.deck["main"].size(), " clicked=", clicked, " valid_text=", editor.valid_label.text.replace("\n", " | "))
+	if screenshot_path != "":
+		get_viewport().get_texture().get_image().save_png(screenshot_path)
+		print("SHOT ", screenshot_path)
+	get_tree().quit()

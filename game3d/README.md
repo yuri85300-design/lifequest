@@ -32,7 +32,12 @@ godot --path . -- --autoplay --shot=/tmp/duel.png            # démo automatique
 - Skyline reconstruite (tours néon derrière le plateau), main du joueur dressée face caméra.
 - Le pont transmet désormais cible, puissances et dé à chaque événement (`fx`).
 
+## Personnages et éditeur de deck 3D (itération 4)
+- **6 archétypes de duellistes** modélisés dans Blender (Solo, Netrunner, Corpo, Nomade, Rocker, Maelstrom — originaux, aucun portrait de personnage existant). Le deck choisi détermine l'archétype. Animés par le code : respiration, tête, geste du bras à chaque action, mouvement de recul quand une unité tombe, bras levés (victoire) ou affaissement (défaite).
+- **Éditeur de deck 3D** : les 150 cartes sur un mur paginé (18 par page), recherche, filtres couleur et type, clic gauche pour ajouter, clic droit pour retirer, molette pour changer de page, compteur ×N sur chaque carte. **La légalité vient du moteur audité** (commande `validate` du pont) : tailles 40–50, RAM des Légendes, copies. Sauvegarde dans `user://decks.json` ; les decks sauvegardés apparaissent (★) dans le menu et se jouent contre l'IA via `deck0obj` du pont.
+- Tests : `--editor-test` (construit un deck avec le vrai chemin souris), `node bridge/test_bridge.cjs` (validation + partie complète).
+
 ## Pas encore fait (prochaines étapes)
 - Animations de combat plus riches, lancer de dés animé, éditeur de deck et campagne en 3D.
 - Export Android : le pont Node n'existe pas sur mobile ; il faudra embarquer le moteur (QuickJS) ou le porter.
-- Modèles de personnages (Blender), vraie musique, version mobile.
+- Vraie musique, version mobile (Android), campagne en 3D.

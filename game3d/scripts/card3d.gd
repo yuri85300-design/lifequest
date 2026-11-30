@@ -18,6 +18,7 @@ var _base_y := 0.0
 var spawn_t := 0.0
 var spawn_from := Vector3.ZERO
 var fx_offset := Vector3.ZERO
+var hover_dir := Vector3(0, 0.35, 0)
 var disposing := false
 
 func _add_collider() -> void:
@@ -105,7 +106,7 @@ func _label(t: String, size: int, pos: Vector2, col: Color, width := 120) -> Lab
 func _process(delta: float) -> void:
 	if disposing:
 		return
-	var tp := target_pos + fx_offset + (Vector3(0, 0.35, 0) if hover else Vector3.ZERO)
+	var tp := target_pos + fx_offset + (hover_dir if hover else Vector3.ZERO)
 	if spawn_t < 1.0:
 		# deal-in: fly from the deck pile along an arc
 		spawn_t = minf(1.0, spawn_t + delta / 0.75)

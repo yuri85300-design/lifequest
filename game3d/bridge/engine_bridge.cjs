@@ -5,6 +5,7 @@
  *
  *  client -> bridge : {"cmd":"new","deck0":"rockers","deck1":"voodoo","seed":7}
  *                     {"cmd":"answer","id":N,"value":...}           (reply to an "ask")
+ *                     {"cmd":"validate","deck":{legends:[],main:[]}}  -> {"ev":"valid","errors":[...]}
  *                     {"cmd":"cards"}                                (card catalogue)
  *  bridge -> client : {"ev":"ready"} {"ev":"cards","cards":{...}}
  *                     {"ev":"state","state":{...}}                    (after every ui event / before every ask)
@@ -58,7 +59,7 @@ const human={
   dieScore(g,i,s){return s;},
 };
 async function startGame(msg){
-  const P=presetDecks(msg.seed||7);const d0=P[msg.deck0]||P[Object.keys(P)[0]],d1=P[msg.deck1]||P[Object.keys(P)[1]];
+  const P=presetDecks(msg.seed||7);const d0=msg.deck0obj||P[msg.deck0]||P[Object.keys(P)[0]],d1=msg.deck1obj||P[msg.deck1]||P[Object.keys(P)[1]];
   const errs=[validateDeck(d0),validateDeck(d1)].flat();if(errs.length)return send({ev:'error',msg:'Deck illégal : '+errs[0]});
   game=Game.create([d0,d1],[human,FastPolicy],{seed:msg.seed||7,names:['Vous','IA'],hooks:{
     log(m){send({ev:'log',msg:String(m)});},
@@ -73,6 +74,7 @@ rl.on('line',line=>{let m;try{m=JSON.parse(line);}catch{return send({ev:'error',
   if(m.cmd==='new')startGame(m);
   else if(m.cmd==='answer'){const r=pending.get(m.id);if(r){pending.delete(m.id);r(m.value);}}
   else if(m.cmd==='cards'){const out={};for(const[k,c]of Object.entries(CARDS))out[k]={name:c.name,sub:c.sub,type:c.type,color:c.color,cost:c.cost,power:c.power,ram:c.ram,txt:c.txt,tags:c.tags};send({ev:'cards',cards:out});}
+  else if(m.cmd==='validate'){let errors=[];try{errors=validateDeck({legends:m.deck.legends||[],main:m.deck.main||[]});}catch(e){errors=[String(e.message||e)];}send({ev:'valid',errors});}
   else if(m.cmd==='decks'){const P=presetDecks(7);send({ev:'decks',decks:Object.fromEntries(Object.entries(P).map(([k,d])=>[k,{name:d.name}]))});}
 });
 send({ev:'ready'});
