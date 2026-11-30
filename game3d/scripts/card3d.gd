@@ -12,9 +12,39 @@ var card_id := ""
 var target_pos := Vector3.ZERO
 var target_rot := Vector3.ZERO
 var _vp: SubViewport
+var glow: MeshInstance3D
+var hover := false
+var _base_y := 0.0
+
+func _add_collider() -> void:
+	var body := StaticBody3D.new()
+	var sh := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.63, 0.06, 0.88)
+	sh.shape = bx
+	body.add_child(sh)
+	body.set_meta("card", self)
+	add_child(body)
+	glow = MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.72, 0.97)
+	glow.mesh = qm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.1, 0.9, 1.0, 0.0)
+	glow.material_override = m
+	glow.rotation_degrees.x = -90.0
+	glow.position.y = -0.012
+	add_child(glow)
+
+func set_glow(c: Color, on: bool) -> void:
+	if glow:
+		(glow.material_override as StandardMaterial3D).albedo_color = Color(c.r, c.g, c.b, 0.85 if on else 0.0)
 
 func setup(id: String, data: Dictionary, power_override = null, face_up := true) -> void:
 	card_id = id
+	_add_collider()
 	scale = Vector3.ONE * SCALE
 	add_child(CARD_GLB.instantiate())
 	if not face_up:
@@ -69,5 +99,6 @@ func _label(t: String, size: int, pos: Vector2, col: Color, width := 120) -> Lab
 	return l
 
 func _process(delta: float) -> void:
-	position = position.lerp(target_pos, clampf(delta * 9.0, 0.0, 1.0))
+	var tp := target_pos + (Vector3(0, 0.35, 0) if hover else Vector3.ZERO)
+	position = position.lerp(tp, clampf(delta * 9.0, 0.0, 1.0))
 	rotation_degrees = rotation_degrees.lerp(target_rot, clampf(delta * 9.0, 0.0, 1.0))

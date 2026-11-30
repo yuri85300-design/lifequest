@@ -92,6 +92,27 @@ def build_card():
             uv.data[li].uv = (c.x / W + 0.5, c.y / H + 0.5)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "card.glb"), export_format="GLB", export_apply=True)
 
+
+def build_dice():
+    """Gig dice: D4 tetrahedron, D6 cube, D8/D10/D12 bipyramids (2n faces). One glb, nodes named D4..D12."""
+    reset()
+    mat = pbr("die", (0.9, 0.95, 1.0), 0.2, 0.25)
+    def mesh_from(name, verts, faces):
+        me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.update()
+        o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
+        for p in me.polygons: p.use_smooth = False
+        o.data.materials.append(mat); return o
+    r = 0.22
+    mesh_from("D4", [(r,r,r),(r,-r,-r),(-r,r,-r),(-r,-r,r)], [(0,1,2),(0,3,1),(0,2,3),(1,3,2)])
+    c = r * 0.8; cube = [(x*c,y*c,z*c) for x in (-1,1) for y in (-1,1) for z in (-1,1)]
+    mesh_from("D6", cube, [(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)])
+    for n, name in ((4, "D8"), (5, "D10"), (6, "D12")):
+        ring = [(math.cos(k*math.tau/n)*r*1.05, math.sin(k*math.tau/n)*r*1.05, 0) for k in range(n)]
+        v = ring + [(0, 0, r*1.15), (0, 0, -r*1.15)]
+        f = [(k, (k+1) % n, n) for k in range(n)] + [((k+1) % n, k, n+1) for k in range(n)]
+        mesh_from(name, v, f)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "dice.glb"), export_format="GLB", export_apply=True)
+
 def render_preview():
     reset(); build_arena_scene_only()
 
@@ -102,6 +123,7 @@ if __name__ == "__main__":
     build_arena()
     arena_path = os.path.join(OUT, "arena.glb")
     build_card()
+    build_dice()
     # preview render of the arena (Cycles CPU, small)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=arena_path)

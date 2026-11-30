@@ -21,7 +21,12 @@ godot --path . -- --autoplay --shot=/tmp/duel.png            # démo automatique
 - Duel jouable contre l'IA du jeu avec **toutes les règles, les 150 cartes et les fenêtres de choix** (dont « Effet en attente » lisible 2.9.2).
 - Cartes 3D avec face générée depuis les données du moteur (coût, puissance, texte), animation de pose, unités épuisées couchées.
 
+## Ajouté dans cette itération
+- Menu (choix des decks, musique/sons), **clic direct sur les cartes** (lancer-rayon ; cartes jouables en surbrillance cyan, cibles en ambre ; plusieurs actions → liste filtrée), survol qui soulève la carte.
+- **Dés de Gig 3D** (d4–d12 modélisés dans Blender) avec leur valeur, sons et musique générés par code (`tools/make_audio.py`), secousse de caméra au combat.
+- Test d'interaction : `godot --path . -- --click-test` (projette une carte à l'écran, clique via le vrai lancer-rayon, vérifie que l'action est envoyée au moteur).
+
 ## Pas encore fait (prochaines étapes)
-- Clic direct sur les cartes (aujourd'hui : liste d'actions à droite), animations de combat, dés de Gig en 3D.
+- Animations de combat plus riches, lancer de dés animé, éditeur de deck et campagne en 3D.
 - Export Android : le pont Node n'existe pas sur mobile ; il faudra embarquer le moteur (QuickJS) ou le porter.
-- Sons/musique, menu, éditeur de deck et campagne reliés au 3D, modèles de personnages (Blender).
+- Modèles de personnages (Blender), vraie musique, version mobile.

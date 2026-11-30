@@ -18,14 +18,29 @@ var screenshot_path := ""
 var _frames := 0
 var _autoplay := false
 var _autoplay_asks := 0
+var sfx: Sfx
+var dice_nodes := {}                # "p_i" -> Node3D
+var cur_ask := {}
+var by_uid := {}                    # uid -> [option dict]
+var chosen_multi: Array = []
+var menu: Control
+var deck_names := {}
+var deck_pick := ["rockers", "voodoo"]
+var shake := 0.0
+var _click_test := false
+var _click_result := ""
+const DICE := preload("res://assets/dice.glb")
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	for a in args:
 		if a.begins_with("--shot="): screenshot_path = a.substr(7)
 		if a == "--autoplay": _autoplay = true
+		if a == "--click-test": _click_test = true
 	_build_world()
 	_build_ui()
+	sfx = Sfx.new()
+	add_child(sfx)
 	add_child(board)
 	var path := ProjectSettings.globalize_path(BRIDGE_PATH)
 	if not FileAccess.file_exists(path):
@@ -75,6 +90,7 @@ func _build_world() -> void:
 
 func _build_ui() -> void:
 	var cl := CanvasLayer.new()
+	cl.name = "CanvasLayerMenu"
 	add_child(cl)
 	hud = Label.new()
 	hud.position = Vector2(16, 10)
@@ -88,7 +104,9 @@ func _build_ui() -> void:
 	log_label.add_theme_font_size_override("normal_font_size", 15)
 	cl.add_child(log_label)
 	var panel := PanelContainer.new()
+	panel.name = "SidePanel"
 	panel.position = Vector2(880, 60)
+	panel.visible = false
 	panel.size = Vector2(380, 600)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.03, 0.05, 0.09, 0.88)
@@ -111,8 +129,15 @@ func _build_ui() -> void:
 	options_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(options_box)
 
-func _process(_d: float) -> void:
+func _process(d: float) -> void:
 	bridge.poll()
+	if shake > 0.0:
+		shake = maxf(0.0, shake - d * 0.5)
+		cam.h_offset = randf_range(-shake, shake)
+		cam.v_offset = randf_range(-shake, shake)
+	else:
+		cam.h_offset = 0.0
+		cam.v_offset = 0.0
 	_frames += 1
 	if screenshot_path != "" and _frames == 240:
 		get_viewport().get_texture().get_image().save_png(screenshot_path)
@@ -123,11 +148,17 @@ func _on_message(m: Dictionary) -> void:
 	match m.get("ev", ""):
 		"cards":
 			cards = m["cards"]
-			bridge.send({"cmd": "new", "deck0": "rockers", "deck1": "voodoo", "seed": 11})
+			bridge.send({"cmd": "decks"})
+		"decks":
+			for k in m["decks"]: deck_names[k] = m["decks"][k]["name"]
+			if _autoplay or _click_test: _start_duel()
+			else: _show_menu()
+		"fx": _on_fx(m)
 		"state": _render_state(m["state"])
 		"log": log_label.append_text(String(m["msg"]) + "\n")
 		"ask": _show_ask(m)
 		"over":
+			sfx.play("win" if int(m.get("winner", 1)) == 0 else "lose")
 			title_label.text = "Partie terminée : %s" % m.get("reason", "")
 			_clear_options()
 		"error": hud.text = "Erreur moteur : %s" % m.get("msg", "")
@@ -136,44 +167,190 @@ func _clear_options() -> void:
 	for c in options_box.get_children():
 		c.queue_free()
 
+func _show_menu() -> void:
+	menu = PanelContainer.new()
+	menu.position = Vector2(380, 150)
+	menu.size = Vector2(520, 420)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.05, 0.09, 0.94)
+	sb.border_color = Color(1.0, 0.2, 0.6, 0.9)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(14)
+	menu.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	menu.add_child(v)
+	var t := Label.new()
+	t.text = "7 GIGS · NEON ARENA"
+	t.add_theme_font_size_override("font_size", 38)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var sub := Label.new()
+	sub.text = "Duel 3D — les règles viennent du moteur audité"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sub)
+	var ids: Array = deck_names.keys()
+	for who in 2:
+		var ob := OptionButton.new()
+		ob.custom_minimum_size = Vector2(480, 44)
+		for i in ids.size():
+			ob.add_item(("Votre deck : " if who == 0 else "Deck de l'IA : ") + String(deck_names[ids[i]]), i)
+			if ids[i] == deck_pick[who]: ob.select(i)
+		ob.item_selected.connect(func(idx): deck_pick[who] = ids[idx])
+		v.add_child(ob)
+	var go := Button.new()
+	go.text = "Lancer le duel"
+	go.custom_minimum_size = Vector2(480, 60)
+	go.add_theme_font_size_override("font_size", 24)
+	go.pressed.connect(_start_duel)
+	v.add_child(go)
+	var mute := CheckButton.new()
+	mute.text = "Musique et sons"
+	mute.button_pressed = true
+	mute.toggled.connect(func(on): sfx.enabled = on; if not on: sfx.music.stop())
+	v.add_child(mute)
+	$CanvasLayerMenu.add_child(menu)
+
+func _start_duel() -> void:
+	$CanvasLayerMenu/SidePanel.visible = true
+	if menu: menu.queue_free()
+	menu = null
+	sfx.play("click")
+	sfx.start_music()
+	log_label.clear()
+	bridge.send({"cmd": "new", "deck0": deck_pick[0], "deck1": deck_pick[1], "seed": int(Time.get_unix_time_from_system()) % 100000 if not (_autoplay or _click_test) else 11})
+
+func _on_fx(m: Dictionary) -> void:
+	match String(m.get("name", "")):
+		"play", "call": sfx.play("play")
+		"attack", "fight": sfx.play("attack"); shake = 0.12
+		"defeat": sfx.play("defeat"); shake = 0.2
+		"roll", "steal": sfx.play("roll")
+		"sell", "turn", "ability", "block": sfx.play("click")
+
 func _show_ask(m: Dictionary) -> void:
+	cur_ask = m
 	_ask_id = int(m["id"])
-	title_label.text = String(m.get("title", ""))
+	chosen_multi = []
+	_refresh_ask(-1)
+	if _click_test and not m.has("_done"):
+		_click_test_step()
+	elif _autoplay and _autoplay_asks < 26:
+		_autoplay_asks += 1
+		var opts: Array = m["options"]
+		var pick = opts[0]
+		for o in opts:
+			if String(m["kind"]) == "main" and o.get("action", {}).get("type", "") != "end":
+				pick = o
+				break
+		if String(m["kind"]) == "choose": _answer([pick["value"]])
+		else: _answer(pick["value"])
+
+## Rebuilds the option buttons; `only_uid` >= 0 shows only that card's actions (after clicking it).
+func _refresh_ask(only_uid: int) -> void:
 	_clear_options()
+	var m := cur_ask
+	title_label.text = String(m.get("title", ""))
 	var opts: Array = m["options"]
 	var kind := String(m["kind"])
-	var chosen: Array = []
 	var maxn := int(m.get("max", 1))
+	var minn := int(m.get("min", 1))
+	by_uid = {}
 	for o in opts:
+		var u := int(o["uid"]) if o.get("uid") != null else 0
+		if u != 0:
+			if not by_uid.has(u): by_uid[u] = []
+			by_uid[u].append(o)
+	for key in nodes:
+		var n: Card3D = nodes[key]
+		var sel := chosen_multi.has(int(n.uid)) if kind == "choose" else false
+		n.set_glow(Color(1.0, 0.7, 0.1) if kind == "choose" else Color(0.1, 0.95, 1.0), by_uid.has(int(n.uid)) or sel)
+	if only_uid >= 0:
+		var back := Button.new()
+		back.text = "← Retour"
+		back.pressed.connect(func(): _refresh_ask(-1))
+		options_box.add_child(back)
+	for o in opts:
+		var u := int(o["uid"]) if o.get("uid") != null else 0
+		if only_uid >= 0 and u != only_uid: continue
 		var b := Button.new()
 		b.text = String(o["label"]) if String(o.get("desc", "")) == "" else "%s\n%s" % [o["label"], o["desc"]]
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size = Vector2(350, 44)
-		b.pressed.connect(func():
-			if kind == "choose":
-				chosen.append(o["value"])
-				if chosen.size() >= maxn or chosen.size() >= opts.size() or int(m.get("min", 1)) <= chosen.size() and maxn == 1:
-					_answer(chosen)
-			else:
-				_answer(o["value"]))
+		b.pressed.connect(func(): _pick_option(o))
 		options_box.add_child(b)
-	if _autoplay and _autoplay_asks < 26:
-		_autoplay_asks += 1
-		# deterministic demo: first sensible option
-		var pick = opts[0]
-		for o in opts:
-			if kind == "main" and o.get("action", {}).get("type", "") != "end":
-				pick = o
-				break
-		if kind == "choose": _answer([pick["value"]])
-		else: _answer(pick["value"])
+	if kind == "choose" and maxn > 1:
+		var ok := Button.new()
+		ok.text = "Valider (%d/%d)" % [chosen_multi.size(), maxn]
+		ok.disabled = chosen_multi.size() < minn
+		ok.pressed.connect(func(): _answer(chosen_multi.duplicate()))
+		options_box.add_child(ok)
+
+func _pick_option(o: Dictionary) -> void:
+	sfx.play("click")
+	var kind := String(cur_ask["kind"])
+	if kind == "choose":
+		var maxn := int(cur_ask.get("max", 1))
+		if maxn > 1:
+			if chosen_multi.has(o["value"]): chosen_multi.erase(o["value"])
+			else: chosen_multi.append(o["value"])
+			_refresh_ask(-1)
+		else:
+			_answer([o["value"]])
+	else:
+		_answer(o["value"])
 
 func _answer(v) -> void:
 	var id := _ask_id
+	if id < 0: return
 	_ask_id = -1
+	for key in nodes: (nodes[key] as Card3D).set_glow(Color.WHITE, false)
 	_clear_options()
 	title_label.text = "…"
 	bridge.send({"cmd": "answer", "id": id, "value": v})
+
+func _card_at(pos: Vector2) -> Card3D:
+	var from := cam.project_ray_origin(pos)
+	var to := from + cam.project_ray_normal(pos) * 60.0
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty(): return null
+	return hit["collider"].get_meta("card", null)
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion:
+		var c := _card_at(e.position)
+		for key in nodes: (nodes[key] as Card3D).hover = (nodes[key] == c)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		var c := _card_at(e.position)
+		if c != null: click_card(c)
+
+func click_card(c: Card3D) -> void:
+	if _ask_id < 0 or not by_uid.has(int(c.uid)): return
+	var list: Array = by_uid[int(c.uid)]
+	if list.size() == 1: _pick_option(list[0])
+	else: _refresh_ask(int(c.uid))
+
+## --click-test: proves a card CAN be clicked to act (first a playable hand card, else any option), then exits.
+func _click_test_step() -> void:
+	if String(cur_ask["kind"]) != "main": 
+		_answer([cur_ask["options"][0]["value"]] if String(cur_ask["kind"]) == "choose" else cur_ask["options"][0]["value"])
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for key in nodes:
+		var n: Card3D = nodes[key]
+		if by_uid.has(int(n.uid)):
+			# real mouse path: project the card to the screen and ray-cast it back
+			var sp := cam.unproject_position(n.global_position)
+			var hit := _card_at(sp)
+			_click_result = "PASS" if hit == n else "FAIL(ray hit %s)" % hit
+			var before := _ask_id
+			click_card(hit if hit else n)
+			print("CLICKTEST ", _click_result, " card=", n.card_id, " asked=", before, " answered=", _ask_id == -1 or _ask_id != before)
+			get_tree().quit()
+			return
+	_answer(cur_ask["options"][0]["value"])
 
 func _render_state(s: Dictionary) -> void:
 	var me: Dictionary = s["players"][0]
@@ -185,6 +362,8 @@ func _render_state(s: Dictionary) -> void:
 	_layout(me["field"], 1.15, 1.0, true, live, 0.02, 0.0)
 	_layout(ai["field"], -1.2, -1.0, true, live, 0.02, 0.0)
 	_layout(ai["hand"], -2.55, -1.0, false, live, 0.1, 0.0)
+	_render_dice(me["gigs"], 0, 0.45)
+	_render_dice(ai["gigs"], 1, -0.45)
 	for uid in nodes.keys():
 		if not live.has(uid):
 			nodes[uid].queue_free()
@@ -200,6 +379,7 @@ func _layout(list: Array, z: float, side: float, face_up: bool, live: Dictionary
 		var node: Card3D = nodes.get(key)
 		if node == null:
 			node = Card3D.new()
+			node.uid = int(c["uid"])
 			var id = c.get("id")
 			node.setup(str(id) if id else "", cards.get(id, {}) if id else {}, c.get("power"), face_up and id != null)
 			board.add_child(node)
@@ -213,3 +393,41 @@ func _layout(list: Array, z: float, side: float, face_up: bool, live: Dictionary
 
 func _exit_tree() -> void:
 	bridge.stop()
+
+func _render_dice(gigs: Array, who: int, z: float) -> void:
+	for i in gigs.size():
+		var key := "%d_%d" % [who, i]
+		var g: Dictionary = gigs[i]
+		var node: Node3D = dice_nodes.get(key)
+		if node == null or int(node.get_meta("sides")) != int(g["sides"]):
+			if node: node.queue_free()
+			node = Node3D.new()
+			var root := DICE.instantiate()
+			var mesh: Node = root.find_child("D%d" % int(g["sides"]), true, false)
+			if mesh == null: mesh = root.find_child("D6", true, false)
+			var mi: Node3D = mesh.duplicate()
+			mi.scale = Vector3.ONE * 1.35
+			mi.position = Vector3.ZERO
+			node.add_child(mi)
+			var lab := Label3D.new()
+			lab.name = "val"
+			lab.font_size = 64
+			lab.pixel_size = 0.0035
+			lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			lab.position = Vector3(0, 0.38, 0)
+			lab.modulate = Color(1.0, 0.75, 0.2) if who == 0 else Color(1.0, 0.3, 0.6)
+			lab.outline_size = 12
+			node.add_child(lab)
+			node.set_meta("sides", int(g["sides"]))
+			node.position = Vector3(-3.9 + i * 0.85, 1.8, z)
+			board.add_child(node)
+			dice_nodes[key] = node
+			sfx.play("gig")
+		(node.get_node("val") as Label3D).text = str(int(g["value"])) if g["value"] != null else "d%d" % int(g["sides"])
+		node.position = node.position.lerp(Vector3(-3.9 + i * 0.85, 0.22, z), 0.2)
+		node.rotation_degrees.y += 0.4
+	for key in dice_nodes.keys():
+		var parts: PackedStringArray = String(key).split("_")
+		if int(parts[0]) == who and int(parts[1]) >= gigs.size():
+			dice_nodes[key].queue_free()
+			dice_nodes.erase(key)
