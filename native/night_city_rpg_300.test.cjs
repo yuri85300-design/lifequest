@@ -206,7 +206,12 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   const beforeFilm=await state();
   await page.locator('[data-open-home-menu]').first().click();
   await page.locator('#primeFilmFile').setInputFiles({name:'film-fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(film))});
-  await page.locator('[data-film-status]').filter({hasText:'10/10 plans installés'}).waitFor({timeout:90000});
+  const filmStatus=page.locator('[data-film-status]');
+  try{await filmStatus.filter({hasText:/10\/10 plans installés|Import refusé/}).waitFor({timeout:90000});}
+  catch(error){console.log(JSON.stringify({check:'film-import-diagnostic',status:await filmStatus.textContent().catch(()=>null),error:String(error.message)}));throw error;}
+  const importStatus=await filmStatus.textContent();
+  console.log(JSON.stringify({check:'film-import-diagnostic',status:importStatus,codec:await page.evaluate(()=>document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'))}));
+  assert.match(importStatus,/10\/10 plans installés/,'The real film pack must install successfully');
   assert.equal(await page.evaluate(()=>StoryCinema283.artCount()),15);
   const malformed=structuredClone(film);malformed.frames.loss.video='AAAA';
   await page.locator('#primeFilmFile').setInputFiles({name:'film-corrupt.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(malformed))});
