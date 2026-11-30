@@ -2033,6 +2033,36 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
 @media(orientation:landscape) and (max-height:520px){.city-contract-screen .city-scroll{padding-top:5px}.city-scene-progress{margin-bottom:5px}.city-scene-toolbar{margin-bottom:5px}.city-dialogue-copy{padding:10px}.city-reward-grid>div{padding:5px}}
 @media(pointer:coarse){.board .slot:not(.spent):hover{transform:none}.board .mini:hover{filter:none}}
 @media(prefers-reduced-motion:reduce){.hub-home *,.city-screen *,.cinema-screen *,.story-film-screen *{animation:none!important;transition:none!important}}
+
+/* PRIME cinematic presentation: no changes to actions, rules, or saved progress. */
+.city-dialogue-copy .prime-scene-label{display:flex;align-items:center;gap:8px;color:var(--nc-cyan);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin:0 0 8px}
+.city-dialogue-copy .prime-scene-label:before{content:"";width:20px;height:2px;background:var(--nc-cyan);flex:none}
+.city-dialogue-copy .city-dialogue-text{font-size:clamp(14px,2.1vw,18px);line-height:1.6;padding:12px 14px;overflow-wrap:anywhere}
+.city-dialogue-copy .prime-dialogue-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:stretch}
+.city-dialogue-copy .prime-dialogue-actions>.btn{flex:1 1 140px;min-height:44px;white-space:normal;line-height:1.25}
+.city-dialogue-copy .prime-dialogue-actions>.city-branch{flex:1 1 100%;min-width:0}
+.city-dialogue-copy .city-branch .btn{min-height:44px;white-space:normal;line-height:1.3}
+.city-dialogue-copy .prime-dialogue-actions>.primary{flex-basis:100%}
+.hub-home button:focus-visible,.city-screen button:focus-visible,.cinema-screen button:focus-visible,.story-film-screen button:focus-visible,.board button:focus-visible{outline:2px solid #fff2a1;outline-offset:2px}
+.hub-home button:active:not(:disabled),.city-screen button:active:not(:disabled),.cinema-screen button:active:not(:disabled),.story-film-screen button:active:not(:disabled){filter:brightness(.86)}
+.hub-home .hub-story-hero .hub-hero-cta{position:relative;overflow:hidden}
+.hub-home .hub-story-hero .hub-hero-cta:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,#ffffff30 49%,transparent 70%);pointer-events:none;transform:translateX(-110%)}
+.city-dialogue-copy .city-reward-panel{position:relative;overflow:hidden}
+.city-dialogue-copy .city-reward-panel:before{content:"";display:block;width:100%;height:2px;background:linear-gradient(90deg,transparent,#79d7e2,transparent);margin-bottom:8px}
+.city-scene-progress .past i:before{content:"✓ ";color:#99ece0}
+.city-scene-progress .current{box-shadow:inset 0 -2px #ffe15544}
+@media(prefers-reduced-motion:no-preference){
+ .hub-home .hub-story-hero .hub-hero-cta:after{animation:primeCtaSweep .75s ease-out .35s 1 both}
+ .city-dialogue-copy .prime-scene-label,.city-dialogue-copy .city-dialogue-text,.city-dialogue-copy .prime-dialogue-actions{animation:primeSceneReveal .28s ease-out both}
+ .city-dialogue-copy .city-dialogue-text{animation-delay:.07s}
+ .city-dialogue-copy .prime-dialogue-actions{animation-delay:.13s}
+ @keyframes primeSceneReveal{from{opacity:.35}to{opacity:1}}
+ @keyframes primeCtaSweep{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+}
+@media(prefers-reduced-motion:reduce){.hub-home .hub-story-hero .hub-hero-cta:after{animation:none}}
+@media(pointer:coarse){.city-screen .city-tabs .btn,.city-scene-toolbar .btn{min-height:44px}}
+@media(orientation:landscape) and (max-height:520px){.city-dialogue-copy .prime-dialogue-actions{gap:5px;margin-top:8px}.city-dialogue-copy .city-dialogue-text{padding:8px 10px;font-size:14px}.city-dialogue-copy .prime-scene-label{margin-bottom:4px}}
+
 /* end PRIME visual pass */
 </style></head>
 <body><div id="app"></div>
@@ -8568,13 +8598,14 @@ function cityContract(id,phase='brief'){
  const artKey=id+'-'+(won?'win':phase==='reaction'?(x.routes[id]===0?'reaction-a':'reaction-b'):phase);
  const custom=CityArt.src(artKey),src=custom||window.StoryCinema283.frameArt(story.chapters[c.chapter].id,slot),portrait=c.portrait&&cardArt(c.portrait);
  const dialogue=CITY_DIALOGUES[id];
+ const sceneLabel=won?'Rapport de mission':({brief:'Contact entrant',accept:'Contrat accepté',decline:'Contrat reporté',investigate:'Enquête en cours',reaction:'Conséquence du choix',launch:'Préparation tactique',loss:'Rapport de défaite'}[phase]||'Transmission');
  const branch=CITY_BRANCHES[id],route=NightCityRPG.outcome(id,x),prior=NightCityRPG.prior(id,x);
  const text=won?c.win+(route?' '+route.outcome:''):phase==='reaction'&&route?route.reaction:phase==='accept'?c.accept:phase==='decline'?c.decline:(dialogue?.[phase]||c.brief)+(phase==='investigate'&&x.equipped?' Cyberware actif : '+NightCityRPG.shop.find(i=>i.id===x.equipped).title+'.':'');
  const intel=phase==='brief'&&!won&&prior?'<aside class="city-intel"><small>TRACE DU CONTRAT PRÉCÉDENT · '+esc(prior.title)+'</small><p>'+esc(NightCityRPG.outcome(prior.id,x).intel)+'</p></aside>':'';
  const choices=phase==='investigate'&&!route?'<div class="city-branch"><h3>'+esc(branch.question)+'</h3>'+branch.options.map((o,i)=>'<button class="btn '+(i===0?'primary':'ghost')+'" data-city-route="'+i+'">'+esc(o.label)+'</button>').join('')+'</div>':'';
 
  const buttons=won?'<button class="btn primary" id="cityContractBack">Retour aux contrats</button>':phase==='launch'?'<button class="btn primary" id="cityFight">Lancer le duel</button><button class="btn ghost" id="cityContractBack">Plus tard</button>':phase==='decline'?'<button class="btn primary" id="cityContractBack">Retour aux contrats</button>':(x.accepted.includes(id)?((phase==='investigate'||phase==='reaction')?(route?'<button class="btn primary" id="cityContractPrepare">Préparer le duel</button>':choices):'<button class="btn primary" id="cityInvestigate">Inspecter les lieux</button>'):'<button class="btn primary" id="cityAccept">Accepter le contrat</button>')+'<button class="btn ghost" id="cityDecline">Refuser / reporter</button><button class="btn ghost" id="cityContractBack">Retour</button>';
- mount('<div class="screen city-screen city-contract-screen">'+topbar(c.title,'city')+'<div class="scroll pad city-scroll"><div class="city-scene-toolbar"><span>CONTRAT // '+esc(c.title)+'</span><button class="btn ghost" id="cityArtView" aria-pressed="false">Agrandir l’illustration</button><button class="btn ghost" id="citySceneSound" aria-pressed="'+x.sound+'">Son : '+(x.sound?'actif':'coupé')+'</button></div>'+citySceneMeta(phase,won)+'<section class="city-dialogue">'+(src?'<img class="city-picture" data-city-art="'+esc(custom?artKey:'campaign-fallback')+'" src="'+esc(src)+'" alt="'+esc(c.place)+'">':window.StoryCinema283.svgCity(c.place,c.chapter))+'<div class="city-dialogue-copy" data-city-phase="'+esc(phase)+'">'+(portrait?'<img class="city-portrait" src="'+esc(portrait)+'" alt="'+esc(c.npc)+'">':'')+'<small>'+esc(c.place)+'</small><h2>'+esc(c.npc)+'</h2>'+intel+'<p class="city-dialogue-text">'+esc(text)+'</p>'+(won||phase==='loss'?cityRewardHTML(c.credits,c.xp,1,won):'<p class="city-reward">CONTRAT : '+c.credits+' €$ RPG · '+c.xp+' XP</p>')+buttons+'</div></section></div></div>');
+ mount('<div class="screen city-screen city-contract-screen">'+topbar(c.title,'city')+'<div class="scroll pad city-scroll"><div class="city-scene-toolbar"><span>CONTRAT // '+esc(c.title)+'</span><button class="btn ghost" id="cityArtView" aria-pressed="false">Agrandir l’illustration</button><button class="btn ghost" id="citySceneSound" aria-pressed="'+x.sound+'">Son : '+(x.sound?'actif':'coupé')+'</button></div>'+citySceneMeta(phase,won)+'<section class="city-dialogue">'+(src?'<img class="city-picture" data-city-art="'+esc(custom?artKey:'campaign-fallback')+'" src="'+esc(src)+'" alt="'+esc(c.place)+'">':window.StoryCinema283.svgCity(c.place,c.chapter))+'<div class="city-dialogue-copy" data-city-phase="'+esc(phase)+'">'+(portrait?'<img class="city-portrait" src="'+esc(portrait)+'" alt="'+esc(c.npc)+'">':'')+'<p class="prime-scene-label">'+esc(sceneLabel)+'</p><small>'+esc(c.place)+'</small><h2>'+esc(c.npc)+'</h2>'+intel+'<p class="city-dialogue-text">'+esc(text)+'</p>'+(won||phase==='loss'?cityRewardHTML(c.credits,c.xp,1,won):'<p class="city-reward">CONTRAT : '+c.credits+' €$ RPG · '+c.xp+' XP</p>')+ '<div class="prime-dialogue-actions" role="group" aria-label="Actions du contrat">'+buttons+'</div></div></section></div></div>');
  const contractView=app.querySelector('.city-screen');
  if(!CityArt.ready())CityArt.load().then(ok=>{if(ok&&contractView?.isConnected)cityContract(id,phase);});
  if(x.sound)CityAmbience.play(id,won?'win':phase);
