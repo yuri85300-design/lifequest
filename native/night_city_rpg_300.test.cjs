@@ -16,6 +16,36 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   config:()=>NightCityRPG.contracts.map(c=>({...c,valid:!!PRESETS[c.enemy]&&!validateDeck(PRESETS[c.enemy]).length,cardValid:!!CARDS[c.card]})),
   active:()=>S.game?.s?.rpgContract||null,
   ambience:()=>CityAmbience.active(),
+  combatDirectorProbe:async()=>{
+   const saved={game:S.game,audio:S.audio,speed:S.speed},screen=document.createElement('div');
+   screen.className='screen';screen.innerHTML='<div class="board"><button data-unit="101" style="position:absolute;left:25%;top:20%;width:44px;height:44px">A</button><button data-unit="102" style="position:absolute;left:65%;top:65%;width:44px;height:44px">B</button><div id="rail" style="position:absolute;left:20%;top:45%;width:60%;height:24px"></div></div>';
+   app.append(screen);S.audio=false;S.speed=1;
+   try{
+    const board=screen.querySelector('.board'),deck=PRESETS['the-heist'],enemy=PRESETS['embracing-power'];
+    const baseline=Game.create([deck,enemy],[FastPolicy,FastPolicy],{seed:3002,hooks:{sim:true}});
+    const expected=await baseline.run(94);
+    const events={},bad=[];
+    const actual=Game.create([deck,enemy],[FastPolicy,FastPolicy],{seed:3002,hooks:{ui(ev,d){
+      const before=JSON.stringify(actual.s);
+      const cue=arenaDescribe(ev,d,actual);
+      if(cue){arenaEvent(ev,d,actual);events[cue.kind]=(events[cue.kind]||0)+1;}
+      if(before!==JSON.stringify(actual.s))bad.push(ev);
+    }}});
+    const result=await actual.run(94);
+    const sample=arenaDescribe('fight',{u:{uid:101},t:{uid:102},pu:5,pt:3},actual);
+    arenaFX(sample.kind,sample.detail,sample.from,sample.to);
+    const layer=screen.querySelector('.prime-combat-fx');
+    const quiet=!layer.querySelector('.prime-combat-beam,.prime-combat-impact');
+    const count=layer.children.length;
+    const caption=layer.lastElementChild.textContent;
+    const transparent=getComputedStyle(layer).pointerEvents==='none';
+    board.innerHTML='<button id="still-usable">Action</button>';
+    const survives=layer.isConnected&&layer.parentElement===screen;
+    await new Promise(resolve=>setTimeout(resolve,950));
+    return {events,bad,quiet,count,caption,transparent,survives,cleared:layer.children.length===0,
+     sameResult:expected.winner===result.winner&&expected.reason===result.reason&&baseline.s.turn===actual.s.turn&&JSON.stringify(baseline.s.players.map(p=>p.gigs))===JSON.stringify(actual.s.players.map(p=>p.gigs))};
+   }finally{arenaStopAudio();screen.remove();Object.assign(S,saved);}
+  },
    cityHydrationProbe:async()=>{
     document.querySelector('#cityLaunch').click();
     const view=document.querySelector('.city-screen'),hero=view.querySelector('.city-hero'),map=view.querySelector('.city-map'),target=view.querySelector('#cityMainStory'),scroll=view.querySelector('.city-scroll');
@@ -208,6 +238,14 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   assert.deepEqual(await state(),beforeFilm,'Import and film playback must not modify progress');
   assert.equal(requests,count,'Film must not trigger the HQ redownload');
   console.log(JSON.stringify({check:'interactive-film',imported:10,offline:true,reducedMotion:true,corruptImportRejected:true,realPlayback:true,noAutoAdvance:true,progressUnchanged:true}));
+  const beforeCombat=await state();
+  const director=await page.evaluate(()=>window.__primeRpgAudit.combatDirectorProbe());
+  console.log(JSON.stringify({check:'combat-director-real-engine-events',...director}));
+  assert(director.events.turn>0&&director.events.attack>0&&Object.values(director.events).reduce((a,b)=>a+b,0)>10);
+  assert.deepEqual(director.bad,[]);assert(director.sameResult,'Audiovisual hooks cannot change the duel result');
+  assert(director.quiet&&director.transparent&&director.survives&&director.cleared&&director.count<=3);
+  assert.match(director.caption,/5 — 3/);
+  assert.deepEqual(await state(),beforeCombat);
   const initial=await state();assert.equal(initial.totals.balance,0);assert.equal(initial.totals.xp,0);
   const config=await page.evaluate(()=>window.__primeRpgAudit.config());
   assert.equal(config.length,6);assert(config.every(c=>c.valid&&c.cardValid));
