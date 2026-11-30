@@ -1,11 +1,6 @@
 name: 'PRIME 2.9.1 - controle avant fusion (aucune publication)'
 on:
-  pull_request:
-    paths:
-      - 'native/**'
-      - 'multiplayer/**'
-      - 'updates/**'
-      - '.github/workflows/prime291-preflight.yml'
+  # Manual only since 2.9.2 (the engine changed; each release has its own preflight).
   workflow_dispatch:
 permissions:
   contents: read
