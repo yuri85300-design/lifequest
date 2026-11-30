@@ -81,10 +81,24 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    const status=await im.evaluate(async i=>{await i.decode();return {blob:i.src.startsWith('blob:'),w:i.naturalWidth,h:i.naturalHeight};});
    assert(status.blob&&status.w>=180&&status.h>=100,JSON.stringify(status));
   };
+  const visualDir=path.join(root,'visual-evidence');
+  fs.mkdirSync(visualDir,{recursive:true});
+  async function visual(name,selector){
+   const el=page.locator(selector).first();await el.waitFor({state:'visible'});
+   await el.scrollIntoViewIfNeeded();
+   const box=await el.boundingBox(),vp=page.viewportSize();
+   assert(box&&box.width>0&&box.height>0&&box.x>=-2&&box.x+box.width<=vp.width+2,'Horizontal clipping: '+name+' '+JSON.stringify(box));
+   await page.screenshot({path:path.join(visualDir,name+'.png'),animations:'disabled'});
+  }
+  const panorama=await page.locator('[data-prime-home-art]').evaluate(async img=>{await img.decode();return {src:img.getAttribute('src'),w:img.naturalWidth,h:img.naturalHeight,hidden:img.hidden};});
+  assert(!panorama.hidden&&panorama.src.startsWith('blob:')&&panorama.w>=640&&panorama.h>=360,'Actual HQ panorama must decode');
+  await visual('01-home-landscape','#storyLaunch');
   const initial=await state();assert.equal(initial.totals.balance,0);assert.equal(initial.totals.xp,0);
   const config=await page.evaluate(()=>window.__primeRpgAudit.config());
   assert.equal(config.length,6);assert(config.every(c=>c.valid&&c.cardValid));
   await page.locator('#cityLaunch').click();
+  await visual('02-city-original-landscape','.city-hero');
+  await visual('03-map-landscape','.city-map');
   await page.locator('[data-city-tab="profile"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-city-art-count]')?.textContent.startsWith('0 '));
   // Independent synthetic WebP images test the importer, not the artistic quality.
@@ -181,6 +195,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    assert.match(await page.locator('.city-scene-progress [aria-current="step"]').innerText(),/Duel/);
    await page.locator('#cityFight').click();
    await page.locator('.board').waitFor({timeout:30000});
+   if(c.id==='jackie')await visual('04-combat-landscape','.board .actionbar');
    await page.waitForFunction(id=>window.__primeRpgAudit.active()===id,c.id);
    assert.equal((await state()).rpg.won.length,completed);
    assert.equal(await settle(c.id,{winner:1,reason:'routing fixture: defeat'}),false);await image();
@@ -190,6 +205,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    const before=await state();
    assert.equal(await settle(c.id,{winner:0,reason:'routing fixture: victory'}),true);await image();
    assert.equal(await page.locator('.city-reward-panel.success').count(),1);
+   if(c.id==='rogue')await visual('05-reward-landscape','.city-reward-panel.success');
    assert.match(await page.locator('.city-scene-progress [aria-current="step"]').innerText(),/Rapport/);
    assert((await page.locator('.city-dialogue-text').innerText()).includes(branches[c.id].options[decision].outcome));
    assert.equal((await state()).rpg.routes[c.id],decision);
@@ -223,6 +239,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await ctx.setOffline(false);await page.reload();
   await page.locator('[data-hq-status]').filter({hasText:'150/150'}).waitFor({timeout:30000});
   await ctx.setOffline(true);await page.setViewportSize({width:390,height:844});
+  await visual('06-home-portrait','#storyLaunch');
   await page.locator('#cityLaunch').click();
   await page.waitForFunction(()=>document.querySelector('.city-hero img')?.naturalWidth===640);
   await page.locator('[data-city-tab="profile"]').click();
@@ -230,12 +247,14 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('[data-city-tab="map"]').click();
   await page.locator('[data-city-pin="10"]').click();
   assert(await page.locator('#cityMapTravel').isEnabled(),'Unlocked district remains available after reload');
+  await visual('07-map-portrait','.city-map');
   await page.locator('[data-city-tab="inventory"]').click();
   assert.deepEqual(await state(),persisted);
+  await visual('08-inventory-portrait','.city-tile');
   await page.locator('[data-city-equip="kiroshi"]').click();
   assert.equal((await state()).rpg.equipped,null);
   assert.equal(requests,count,'No HQ redownload during RPG routes');
-  console.log(JSON.stringify({status:'PASS',contracts:completed,completedEngineDuels:engineDuels,mainRewards:15,inventory:true,reputation:true,offline:true,saveRecovery:true,interactiveMap:true,rewardPanels:true,artImport:true,artIntegrity:true,artPersistence:true,cinematicView:true,ambienceLifecycle:true,branchOptions:12,branchRoutesPlayed:6,scope:'30 fixed-seed AI-vs-AI simulations, at least one actual completed duel per contract, plus independent UI reward routing fixtures'}));
+  console.log(JSON.stringify({status:'PASS',contracts:completed,completedEngineDuels:engineDuels,mainRewards:15,inventory:true,reputation:true,offline:true,saveRecovery:true,interactiveMap:true,rewardPanels:true,artImport:true,artIntegrity:true,artPersistence:true,cinematicView:true,ambienceLifecycle:true,branchOptions:12,branchRoutesPlayed:6,visualEvidenceScreenshots:8,scope:'30 fixed-seed AI-vs-AI simulations, at least one actual completed duel per contract, plus independent UI reward routing fixtures'}));
 
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
