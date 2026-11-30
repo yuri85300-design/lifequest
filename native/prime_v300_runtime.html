@@ -2,7 +2,7 @@
 
 <html lang="fr"><head><meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" name="viewport"/>
-<meta content="#182633" name="theme-color"/><meta content="yes" name="apple-mobile-web-app-capable"/><meta content="yes" name="mobile-web-app-capable"/>
+<meta content="#090e16" name="theme-color"/><meta content="yes" name="apple-mobile-web-app-capable"/><meta content="yes" name="mobile-web-app-capable"/>
 <meta content="black-translucent" name="apple-mobile-web-app-status-bar-style"/><meta content="7 Gigs" name="apple-mobile-web-app-title"/>
 <link href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23182633'/%3E%3Cpath d='M32 8 54 21v22L32 56 10 43V21Z' fill='none' stroke='%23ffb347' stroke-width='4'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Arial Narrow,Arial' font-weight='900' font-size='28' fill='%23edf2f6'%3E7%3C/text%3E%3C/svg%3E" rel="icon"/><link href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23182633'/%3E%3Cpath d='M32 8 54 21v22L32 56 10 43V21Z' fill='none' stroke='%23ffb347' stroke-width='4'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Arial Narrow,Arial' font-weight='900' font-size='28' fill='%23edf2f6'%3E7%3C/text%3E%3C/svg%3E" rel="apple-touch-icon"/>
 <title>7 Gigs — Neon Arena PRIME · Cyberpunk TCG</title>
@@ -1941,6 +1941,99 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
 .city-dialogue.art-focus .city-dialogue-copy{border-left:0;border-top:2px solid #286a83}
 @media(orientation:landscape) and (min-width:650px){.city-contract-screen .city-dialogue:not(.art-focus){grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}.city-contract-screen .city-dialogue:not(.art-focus)>.city-picture{height:auto;min-height:230px;max-height:76vh;position:sticky;top:0;object-fit:cover}}
 @media(prefers-reduced-motion:no-preference){.city-contract-screen .city-picture{animation:cityVisualIn .35s ease-out}@keyframes cityVisualIn{from{opacity:.5}to{opacity:1}}}
+
+/* PRIME 3.0 // visual pass: original illustrations, restrained high-contrast chrome.
+   No game rules, card images, hit boxes, or legal action handling are changed. */
+:root{--nc-yellow:#ffe155;--nc-cyan:#7ce8ee;--nc-ink:#090e16;--nc-panel:#111b29;--nc-edge:#365667;--nc-copy:#edf4f7;--nc-muted:#adc3ce}
+.hub-home,.city-screen,.cinema-screen,.story-film-screen{background-color:var(--nc-ink)!important;color:var(--nc-copy)}
+.hub-home{background:radial-gradient(ellipse at 90% 8%,#16405455,transparent 55%),linear-gradient(155deg,#080c14,#101a29 60%,#080d17)!important}
+.hub-brand-emblem{background:var(--nc-yellow);color:#0b1219;border:0;box-shadow:none;clip-path:polygon(0 0,100% 0,100% 72%,72% 100%,0 100%)}
+.hub-brand-info strong{color:var(--nc-yellow);letter-spacing:.10em}
+.hub-top{border-bottom:1px solid #38515d;padding-bottom:12px}
+.hub-story-hero{border-color:#6296a7;border-radius:8px;background:#0d1926;box-shadow:0 12px 40px #0007}
+.prime-home-panorama{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:65% center;z-index:-2;pointer-events:none}
+.prime-home-panorama[hidden]{display:none}
+.prime-home-veil{position:absolute;inset:0;background:linear-gradient(90deg,#060c16f5 0%,#08121dea 35%,#0b14288c 68%,#080d1880 100%);z-index:-1;pointer-events:none}
+.hub-story-hero:before,.hub-story-hero:after{opacity:.35}
+.hub-story-hero .hub-title{color:#f5f5ee;text-shadow:0 2px 15px #000;font-weight:900;letter-spacing:-.035em}
+.hub-story-hero .hub-title span{color:var(--nc-yellow)}
+.hub-story-hero .hub-desc{color:#d8e5ed;line-height:1.5}
+.hub-story-hero .hub-hero-cta,.city-screen .btn.primary,.story-film-copy .primary,.cinema-actions .primary{
+ background:linear-gradient(100deg,#ffe76d,#f4d343)!important;color:#101721!important;border-color:#ffe155!important;border-radius:5px;font-weight:900;box-shadow:0 3px 0 #92792b,0 5px 14px #0005;text-shadow:none
+}
+.hub-story-secondary,.hub-menu,.hub-deck-edit,.city-screen .btn.ghost{border-radius:5px;border-color:#457080;background:#0d1e2c;color:#d6edf1}
+#cityLaunch{border-color:#71d2dd;color:#99eff4}
+.hub-story-tags span{background:#0a1724e8;border-color:#4c7081;color:#c9ebef}
+.hub-story-progress{background:#0b1725df;border:1px solid #355260;border-radius:6px}
+.hub-shortcut,.hub-play-card,.hub-deck,.hub-stat,.hub-tool{border-radius:7px!important;border-color:#345565!important;background-color:#101d2b!important}
+.hub-shortcut b,.hub-play-card strong{color:#eaf6f7}
+.hub-tile-icon{color:var(--nc-yellow);background:#253028}
+.hub-art-card{box-shadow:0 14px 22px #000c,0 0 0 1px #9bd7e7!important}
+.hub-story-art-label{color:var(--nc-cyan)}
+.city-screen>.topbar,.story-film-screen>.topbar,.cinema-top .topbar{background:#0c1622;border-bottom:1px solid #416575}
+.city-tabs{padding:7px 10px;gap:5px;background:#0b131e;border-bottom:1px solid #304653}
+.city-tabs .btn{box-shadow:none!important;border-bottom-width:2px}
+.city-stats{background:linear-gradient(100deg,#172732,#0f1b29);border-bottom:1px solid #3a5d69;font-variant-numeric:tabular-nums}
+.city-stats span{color:#ffe155;letter-spacing:.025em}
+.city-hero,.city-dialogue,.story-film-panel{border:1px solid #568798;border-radius:7px;box-shadow:0 10px 26px #0006}
+.city-hero{background:#0d1a28}
+.city-hero>div{background:linear-gradient(125deg,#122334,#0b1421);justify-content:center;padding:clamp(12px,2.5vw,26px)}
+.city-hero h1{font:900 clamp(30px,5vw,65px)/.98 var(--disp,Arial,sans-serif);letter-spacing:-.02em}
+.city-hero p,.city-tile p,.city-dialogue p{color:#cddfe8}
+.city-grid{gap:12px}
+.city-tile{border:1px solid #3c6070;border-radius:6px;background:linear-gradient(145deg,#162736,#101924);box-shadow:0 5px 14px #0005}
+.city-tile .city-picture{object-fit:cover;aspect-ratio:16/9;border-bottom:1px solid #365c69}
+.city-tile>div{padding:12px}
+.city-tile small{color:#90dce4;letter-spacing:.03em}
+.city-tile h3{color:#fff1b0}
+.city-tile .btn:disabled{opacity:.62;cursor:not-allowed}
+.city-map-panel{border-color:#4d899c;border-radius:7px;box-shadow:0 8px 24px #0006}
+.city-map{background:#071019;border-block:1px solid #345a6b}
+.city-map-pin{box-shadow:0 0 0 2px #0a121a,0 0 9px #70b7c439}
+.city-map-pin.open,.city-map-pin.done{font-weight:900}
+.city-map-detail{background:linear-gradient(105deg,#142635,#0c1722)}
+.city-dialogue-copy,.story-film-copy{background:linear-gradient(145deg,#152839,#0a1420);padding:clamp(12px,2vw,22px)}
+.city-dialogue-copy h2,.story-film-copy h2{color:var(--nc-yellow);font-family:var(--disp,Arial,sans-serif);letter-spacing:.015em}
+.city-dialogue-text,.mentor-report,.city-intel,.city-branch{background:#091522;border:1px solid #3e6274;border-left:3px solid #79d7e2;color:#ecf4f7;border-radius:4px}
+.city-dialogue-text{line-height:1.55}
+.city-reward-panel{background:linear-gradient(140deg,#112b30,#0b1826);border-color:#548e93;border-radius:6px}
+.city-reward-panel.failure{background:linear-gradient(140deg,#291c2c,#101825);border-color:#88546b}
+.city-reward-grid>div{background:#142332;border:1px solid #3b5867;padding:8px;border-radius:4px}
+.city-reward-grid strong{font-family:var(--disp,Arial,sans-serif);font-size:clamp(15px,3vw,24px);font-weight:900}
+.city-reward-grid small{font-size:10px;letter-spacing:.04em}
+.city-reward-panel p{color:#bdcfd7}
+.city-item-art{background:#070e17;border-bottom:1px solid #31495a;object-fit:contain}
+.city-reward-card{border-color:#4a6c7a;border-radius:5px;background:#101e2b;color:#e0eff2}
+.city-rep progress{height:12px;accent-color:#f4d343}
+.city-rep{padding-block:4px;border-bottom:1px solid #273b49}
+.city-scene-progress .current{background:#302e20;border-color:#ffe155}
+.city-scene-progress .future{color:#a6bac7}
+.cinema-dialogue{background:linear-gradient(115deg,#081320f7,#0c1a2bf7);border-color:#69aabd;box-shadow:0 10px 26px #000a}
+.cinema-speaker{background:#173548;color:#a7f3f3;border-color:#74c9d5}
+.cinema-dialogue p{color:#f1f5f8}
+.cinema-controls,.cinema-actions{background:#0b1622;border-color:#355969}
+.board{background:radial-gradient(ellipse at 50% 48%,#17374a,transparent 65%),linear-gradient(160deg,#08131e,#0b1f2d 45%,#090f1b)!important}
+.board:before{filter:none;opacity:.25;animation:none;background-size:48px 48px}
+.board:after{opacity:.12}
+.board .side{background:linear-gradient(100deg,#0a1623,#132635)!important;backdrop-filter:none;border-block-color:#396777;box-shadow:inset 0 1px #ffffff0b}
+.board .side.mine{border-left-color:#6ee5e8}
+.board .side.rival{border-left-color:#ff7a9f}
+.board .field::before{opacity:.7;box-shadow:none;transform:none;border-block:1px solid #43748655}
+.board .field .empty{color:#b4cbd6}
+.board .midrail{background:linear-gradient(100deg,#102b35,#111c2b 50%,#321c2b)!important;border-color:#416675}
+.board .rail .cell{border:1px solid #75929f44;background:#08121c90}
+.board .rail .cell.me{border-color:#d2b45899;background:#b28c302a}
+.board .rail .cell.rv{border-color:#ee7a9f88;background:#b14f772a}
+.board .actionbar{background:#0b1724;border-top:1px solid #395d6e;box-shadow:none}
+.board .actionbar .btn.primary{background:#ffe155!important;color:#0a121b!important;border-color:#ffe155}
+.board .stats .stat b,.board .side .who b{text-shadow:none}
+.board .mini.sel,.board .mini.tgt{animation:none}
+.board .slot:not(.spent):hover{transform:none}
+@media(max-width:600px){.prime-home-veil{background:linear-gradient(180deg,#07101ce0,#07101cf0 75%,#07101cd9)}.hub-home .hub-title{letter-spacing:-.02em}.city-tabs .btn{font-size:12px}.city-hero>div,.city-dialogue-copy{padding:12px}}
+@media(orientation:landscape) and (max-height:520px){.city-contract-screen .city-scroll{padding-top:5px}.city-scene-progress{margin-bottom:5px}.city-scene-toolbar{margin-bottom:5px}.city-dialogue-copy{padding:10px}.city-reward-grid>div{padding:5px}}
+@media(pointer:coarse){.board .slot:not(.spent):hover{transform:none}.board .mini:hover{filter:none}}
+@media(prefers-reduced-motion:reduce){.hub-home *,.city-screen *,.cinema-screen *,.story-film-screen *{animation:none!important;transition:none!important}}
+/* end PRIME visual pass */
 </style></head>
 <body><div id="app"></div>
 <script>
@@ -2478,6 +2571,7 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
     hqState={phase,message};
     for(const el of root.document.querySelectorAll('[data-hq-status]'))el.textContent=message;
     for(const el of root.document.querySelectorAll('[data-hq-retry]'))el.hidden=phase!=='error';
+    if(phase==='ready'){for(const img of root.document.querySelectorAll('[data-prime-home-art]')){const src=PERSONAL_STORY_ART.signal?.establish;if(src){img.src=src;img.hidden=false;}}}
   }
   async function downloadPart(part,offset,total){
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),180000);
@@ -8527,11 +8621,13 @@ function homeScreen() {
     </header>
     <main>
       <section class="hub-hero hub-story-hero" aria-labelledby="hub-home-title">
+        <img class="prime-home-panorama" data-prime-home-art aria-hidden="true" alt="" hidden>
+        <div class="prime-home-veil" aria-hidden="true"></div>
         <div class="hub-hero-text">
           <div class="hub-story-kicker"><span class="signal-pill">CAMPAGNE PRINCIPALE</span><span class="signal-meta">NIGHT CITY // SAISON 01</span></div>
           <h1 class="hub-title" id="hub-home-title">LES CENDRES<span>DU SIGNAL.</span></h1>
           <p class="hub-desc">Une mémoire volée. Une ville sous surveillance. Une IA qui écrit ton destin. Entre dans une aventure où chaque carte compte et chaque décision a un prix.</p>
-          <div class="hub-story-tags" aria-label="Contenu de la campagne"><span>15 CHAPITRES</span><span>150 CARTES</span><span>CHOIX MULTIPLES</span><span>DUELS RÉELS</span></div>
+          <div class="hub-story-tags" aria-label="Contenu de la campagne"><span>15 CHAPITRES</span><span>6 CONTRATS</span><span>150 CARTES</span><span>DUELS TCG</span></div>
           <div class="hub-hero-actions">
             <button type="button" class="hub-hero-cta" id="storyLaunch" data-nav="story">${done?'EXPLORER LA CAMPAGNE':'DÉCOUVRIR L’HISTOIRE'} <span class="hub-arrow" aria-hidden="true">›</span></button>
             <button type="button" class="hub-story-secondary" data-nav="city" id="cityLaunch">✦ ENTRER DANS NIGHT CITY · RPG</button>
@@ -8577,6 +8673,9 @@ function homeScreen() {
     </main>
     <footer class="hub-footer"><span>7 GIGS · NEON ARENA PRIME 3.0.0</span><span>150 illustrations françaises accessibles hors connexion</span></footer>
   </div></div>`);
+  const panorama=app.querySelector('[data-prime-home-art]');
+  const panoramaSrc=window.StoryCinema283.frameArt('signal','establish');
+  if(panorama&&panoramaSrc){panorama.src=panoramaSrc;panorama.hidden=false;}
   if(window.Native7Gigs){window.StoryCinema283.bindHQ(app);window.StoryCinema283.ensureHQ();}
   const continueButton=app.querySelector('#storyContinue');
   if(continueButton)continueButton.onclick=()=>storyController().resume();
