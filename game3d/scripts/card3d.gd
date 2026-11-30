@@ -15,6 +15,10 @@ var _vp: SubViewport
 var glow: MeshInstance3D
 var hover := false
 var _base_y := 0.0
+var spawn_t := 0.0
+var spawn_from := Vector3.ZERO
+var fx_offset := Vector3.ZERO
+var disposing := false
 
 func _add_collider() -> void:
 	var body := StaticBody3D.new()
@@ -71,7 +75,7 @@ func setup(id: String, data: Dictionary, power_override = null, face_up := true)
 	_vp.add_child(power)
 	var nm := _label(str(data.get("name", id)), 30, Vector2(10, 70), Color.WHITE, 232)
 	_vp.add_child(nm)
-	var sub := _label(str(data.get("sub", "")), 19, Vector2(10, 150), accent.lightened(0.3), 232)
+	var sub := _label(str(data.get("sub", "") if data.get("sub") != null else ""), 19, Vector2(10, 150), accent.lightened(0.3), 232)
 	_vp.add_child(sub)
 	var txt := _label(str(data.get("txt", "")).substr(0, 110), 16, Vector2(10, 196), Color(0.8, 0.88, 0.95), 232)
 	txt.size.y = 90
@@ -99,6 +103,40 @@ func _label(t: String, size: int, pos: Vector2, col: Color, width := 120) -> Lab
 	return l
 
 func _process(delta: float) -> void:
-	var tp := target_pos + (Vector3(0, 0.35, 0) if hover else Vector3.ZERO)
-	position = position.lerp(tp, clampf(delta * 9.0, 0.0, 1.0))
+	if disposing:
+		return
+	var tp := target_pos + fx_offset + (Vector3(0, 0.35, 0) if hover else Vector3.ZERO)
+	if spawn_t < 1.0:
+		# deal-in: fly from the deck pile along an arc
+		spawn_t = minf(1.0, spawn_t + delta / 0.75)
+		var k := 1.0 - pow(1.0 - spawn_t, 3.0)
+		position = spawn_from.lerp(tp, k) + Vector3(0, sin(k * PI) * 1.1, 0)
+	else:
+		position = position.lerp(tp, clampf(delta * 9.0, 0.0, 1.0))
 	rotation_degrees = rotation_degrees.lerp(target_rot, clampf(delta * 9.0, 0.0, 1.0))
+
+## Attack animation: charge toward the target, hold a beat, snap back.
+func lunge(world_target: Vector3) -> void:
+	var dir := (world_target - target_pos)
+	dir.y = 0.0
+	var tw := create_tween()
+	tw.tween_property(self, "fx_offset", dir * 0.7 + Vector3(0, 0.5, 0), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_interval(0.08)
+	tw.tween_property(self, "fx_offset", Vector3.ZERO, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+## Defeat / removal: rise, spin and shrink to nothing, then free.
+func dispose() -> void:
+	if disposing:
+		return
+	disposing = true
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(self, "position", position + Vector3(0, 1.2, 0), 0.6).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "rotation_degrees", rotation_degrees + Vector3(0, 360, 0), 0.6)
+	tw.tween_property(self, "scale", Vector3.ONE * 0.01, 0.6).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(queue_free)
+
+func flash(c: Color) -> void:
+	set_glow(c, true)
+	var tw := create_tween()
+	tw.tween_interval(0.35)
+	tw.tween_callback(func(): set_glow(c, false))

@@ -16,6 +16,7 @@ var title_label: Label
 var _ask_id := -1
 var screenshot_path := ""
 var _frames := 0
+var shot_frame := 240
 var _autoplay := false
 var _autoplay_asks := 0
 var sfx: Sfx
@@ -27,6 +28,9 @@ var menu: Control
 var deck_names := {}
 var deck_pick := ["rockers", "voodoo"]
 var shake := 0.0
+var intro_t := 0.0
+var idle_t := 0.0
+const CAM_HOME := Vector3(0, 4.7, 6.6)
 var _click_test := false
 var _click_result := ""
 const DICE := preload("res://assets/dice.glb")
@@ -35,6 +39,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	for a in args:
 		if a.begins_with("--shot="): screenshot_path = a.substr(7)
+		if a.begins_with("--shot-frame="): shot_frame = int(a.substr(13))
 		if a == "--autoplay": _autoplay = true
 		if a == "--click-test": _click_test = true
 	_build_world()
@@ -58,6 +63,9 @@ func _build_world() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.25, 0.3, 0.45)
 	env.ambient_light_energy = 0.9
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.05, 0.07, 0.14)
+	env.fog_density = 0.005
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
 	env.glow_bloom = 0.0
@@ -78,10 +86,11 @@ func _build_world() -> void:
 		o.light_energy = 2.2
 		o.omni_range = 18.0
 		add_child(o)
+	_dust()
 	cam = Camera3D.new()
 	cam.position = Vector3(0, 5.8, 5.2)
 	add_child(cam)
-	cam.look_at(Vector3(0, 0, 0.5), Vector3.UP)
+	cam.look_at(Vector3(0, 0.4, -0.2), Vector3.UP)
 	cam.fov = 52
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-60, -20, 0)
@@ -131,6 +140,25 @@ func _build_ui() -> void:
 
 func _process(d: float) -> void:
 	bridge.poll()
+	for key in dice_nodes:
+		var dn: Node3D = dice_nodes[key]
+		var age: float = dn.get_meta("age", 9.0) + d
+		dn.set_meta("age", age)
+		var spin: Vector3 = dn.get_meta("spin", Vector3(0, 0.4, 0))
+		var damp := clampf(1.0 - age / 1.1, 0.0, 1.0)      # tumble ~1 s, then settle and slowly turn
+		dn.rotation += (spin * damp + Vector3(0, 0.4, 0) * (1.0 - damp)) * d
+		(dn.get_node("val") as Label3D).visible = age > 0.9
+	if intro_t < 1.0:
+		intro_t = minf(1.0, intro_t + d / 2.6)
+		var k := 1.0 - pow(1.0 - intro_t, 3.0)
+		var from := Vector3(-9.0, 11.0, 11.0)
+		cam.position = from.lerp(CAM_HOME, k)
+		cam.look_at(Vector3(0, 0.4, -0.2), Vector3.UP)
+	else:
+		# gentle idle sway so the arena never feels frozen
+		idle_t += d
+		cam.position = CAM_HOME + Vector3(sin(idle_t * 0.35) * 0.18, sin(idle_t * 0.5) * 0.06, 0)
+		cam.look_at(Vector3(0, 0.4, -0.2), Vector3.UP)
 	if shake > 0.0:
 		shake = maxf(0.0, shake - d * 0.5)
 		cam.h_offset = randf_range(-shake, shake)
@@ -139,7 +167,7 @@ func _process(d: float) -> void:
 		cam.h_offset = 0.0
 		cam.v_offset = 0.0
 	_frames += 1
-	if screenshot_path != "" and _frames == 240:
+	if screenshot_path != "" and _frames == shot_frame:
 		get_viewport().get_texture().get_image().save_png(screenshot_path)
 		print("SHOT ", screenshot_path)
 		get_tree().quit()
@@ -220,13 +248,83 @@ func _start_duel() -> void:
 	log_label.clear()
 	bridge.send({"cmd": "new", "deck0": deck_pick[0], "deck1": deck_pick[1], "seed": int(Time.get_unix_time_from_system()) % 100000 if not (_autoplay or _click_test) else 11})
 
+func _node_of(uid) -> Card3D:
+	if uid == null: return null
+	return nodes.get(int(uid))
+
 func _on_fx(m: Dictionary) -> void:
+	var d: Dictionary = m.get("data", {})
+	var who := int(d["p"]) if d.get("p") != null else 0
 	match String(m.get("name", "")):
-		"play", "call": sfx.play("play")
-		"attack", "fight": sfx.play("attack"); shake = 0.12
-		"defeat": sfx.play("defeat"); shake = 0.2
+		"play", "call":
+			sfx.play("play")
+			var n := _node_of(d.get("uid"))
+			if n: n.flash(Color(0.2, 0.9, 1.0) if who == 0 else Color(1.0, 0.3, 0.6)); burst(n.target_pos, Color(0.3, 0.9, 1.0), 14) if n else null
+		"attack":
+			sfx.play("attack")
+			var a := _node_of(d.get("uid"))
+			var t := _node_of(d.get("tuid"))
+			var dest := t.target_pos if t else Vector3(0, 0, -2.8 if who == 0 else 2.8)
+			if a: a.lunge(dest)
+			shake = 0.06
+		"fight":
+			sfx.play("attack")
+			shake = 0.16
+			for k in ["uid", "tuid"]:
+				var n2 := _node_of(d.get(k))
+				if n2: burst(n2.target_pos + Vector3(0, 0.3, 0), Color(1.0, 0.8, 0.2), 22)
+		"defeat": sfx.play("defeat"); shake = 0.22
 		"roll", "steal": sfx.play("roll")
-		"sell", "turn", "ability", "block": sfx.play("click")
+		"turn":
+			sfx.play("click")
+			banner("VOTRE TOUR" if who == 0 else "TOUR DE L'IA", Color(0.2, 0.9, 1.0) if who == 0 else Color(1.0, 0.3, 0.6))
+		"sell", "ability", "block": sfx.play("click")
+
+## Burst of glowing sparks (CPUParticles3D: works on every renderer, including Android).
+func burst(pos: Vector3, col: Color, amount: int) -> void:
+	var p := CPUParticles3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.035
+	sm.height = 0.07
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = col
+	sm.material = mat
+	p.mesh = sm
+	p.amount = amount
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.lifetime = 0.8
+	p.direction = Vector3.UP
+	p.spread = 80.0
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 3.6
+	p.gravity = Vector3(0, -6, 0)
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.6
+	p.position = pos
+	board.add_child(p)
+	p.emitting = true
+	get_tree().create_timer(1.2).timeout.connect(p.queue_free)
+
+func banner(text: String, col: Color) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 64)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 10)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.size = Vector2(900, 90)
+	l.position = Vector2(190, 250)
+	l.modulate.a = 0.0
+	$CanvasLayerMenu.add_child(l)
+	var tw := create_tween()
+	tw.tween_property(l, "modulate:a", 1.0, 0.2)
+	tw.parallel().tween_property(l, "position:y", 230.0, 0.2)
+	tw.tween_interval(0.7)
+	tw.tween_property(l, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(l.queue_free)
 
 func _show_ask(m: Dictionary) -> void:
 	cur_ask = m
@@ -358,7 +456,7 @@ func _render_state(s: Dictionary) -> void:
 	hud.text = "Tour %d   |   Vous : %d Gig(s), %d/%d €$, deck %d   |   IA : %d Gig(s), deck %d" % [
 		s["turn"], me["gigs"].size(), me["eddies"]["ready"], me["eddies"]["total"], me["deck"], ai["gigs"].size(), ai["deck"]]
 	var live := {}
-	_layout(me["hand"], 2.55, 1.0, true, live, 0.35, -42.0)
+	_layout(me["hand"], 2.95, 1.0, true, live, 0.4, 34.0)
 	_layout(me["field"], 1.15, 1.0, true, live, 0.02, 0.0)
 	_layout(ai["field"], -1.2, -1.0, true, live, 0.02, 0.0)
 	_layout(ai["hand"], -2.55, -1.0, false, live, 0.1, 0.0)
@@ -366,7 +464,9 @@ func _render_state(s: Dictionary) -> void:
 	_render_dice(ai["gigs"], 1, -0.45)
 	for uid in nodes.keys():
 		if not live.has(uid):
-			nodes[uid].queue_free()
+			var dead: Card3D = nodes[uid]
+			burst(dead.global_position, Color(1.0, 0.35, 0.2), 28)
+			dead.dispose()
 			nodes.erase(uid)
 
 func _layout(list: Array, z: float, side: float, face_up: bool, live: Dictionary, y: float, tilt: float) -> void:
@@ -383,7 +483,9 @@ func _layout(list: Array, z: float, side: float, face_up: bool, live: Dictionary
 			var id = c.get("id")
 			node.setup(str(id) if id else "", cards.get(id, {}) if id else {}, c.get("power"), face_up and id != null)
 			board.add_child(node)
-			node.position = Vector3(0, 1.5, 0)
+			node.spawn_from = Vector3(4.9, 0.4, 2.6 if side > 0 else -2.6)
+			node.spawn_t = 0.0
+			node.position = node.spawn_from
 			nodes[key] = node
 		var x := (i - (n - 1) * 0.5) * spacing
 		node.target_pos = Vector3(x, y, z)
@@ -419,15 +521,41 @@ func _render_dice(gigs: Array, who: int, z: float) -> void:
 			lab.outline_size = 12
 			node.add_child(lab)
 			node.set_meta("sides", int(g["sides"]))
-			node.position = Vector3(-3.9 + i * 0.85, 1.8, z)
+			node.position = Vector3(-3.9 + i * 0.85, 2.4, z)
+			node.set_meta("spin", Vector3(randf_range(-14, 14), randf_range(-14, 14), randf_range(-14, 14)))
+			node.set_meta("age", 0.0)
 			board.add_child(node)
 			dice_nodes[key] = node
 			sfx.play("gig")
 		(node.get_node("val") as Label3D).text = str(int(g["value"])) if g["value"] != null else "d%d" % int(g["sides"])
-		node.position = node.position.lerp(Vector3(-3.9 + i * 0.85, 0.22, z), 0.2)
-		node.rotation_degrees.y += 0.4
+		node.position = node.position.lerp(Vector3(-3.9 + i * 0.85, 0.22, z), 0.12)
+
 	for key in dice_nodes.keys():
 		var parts: PackedStringArray = String(key).split("_")
 		if int(parts[0]) == who and int(parts[1]) >= gigs.size():
 			dice_nodes[key].queue_free()
 			dice_nodes.erase(key)
+
+## Floating neon motes around the arena (ambient life).
+func _dust() -> void:
+	var p := CPUParticles3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.03
+	sm.height = 0.06
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.4, 0.85, 1.0)
+	sm.material = mat
+	p.mesh = sm
+	p.amount = 90
+	p.lifetime = 9.0
+	p.preprocess = 9.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(9, 1.5, 6)
+	p.direction = Vector3.UP
+	p.spread = 20.0
+	p.initial_velocity_min = 0.15
+	p.initial_velocity_max = 0.45
+	p.gravity = Vector3.ZERO
+	p.position = Vector3(0, 1.8, 0)
+	add_child(p)

@@ -26,6 +26,12 @@ godot --path . -- --autoplay --shot=/tmp/duel.png            # démo automatique
 - **Dés de Gig 3D** (d4–d12 modélisés dans Blender) avec leur valeur, sons et musique générés par code (`tools/make_audio.py`), secousse de caméra au combat.
 - Test d'interaction : `godot --path . -- --click-test` (projette une carte à l'écran, clique via le vrai lancer-rayon, vérifie que l'action est envoyée au moteur).
 
+## Animations et visuel (itération 3, visuels de carte inchangés)
+- Cartes distribuées depuis la pioche en arc, **charge d'attaque** vers la cible, étincelles au combat, **disparition en tournoyant** des unités vaincues, flash de pose.
+- Dés qui **roulent** puis se posent avant d'afficher leur valeur ; bandeau « VOTRE TOUR / TOUR DE L'IA » ; travelling d'introduction puis léger balancement de caméra ; poussières néon et brouillon léger.
+- Skyline reconstruite (tours néon derrière le plateau), main du joueur dressée face caméra.
+- Le pont transmet désormais cible, puissances et dé à chaque événement (`fx`).
+
 ## Pas encore fait (prochaines étapes)
 - Animations de combat plus riches, lancer de dés animé, éditeur de deck et campagne en 3D.
 - Export Android : le pont Node n'existe pas sur mobile ; il faudra embarquer le moteur (QuickJS) ou le porter.

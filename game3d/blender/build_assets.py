@@ -55,9 +55,9 @@ def build_arena():
     for i, (z, mat) in enumerate(((-1.35, cyan), (1.35, mag))):   # field zones
         box(f"Zone{i}", (7.4, 0.02, 0.012), (0, z + (1.1 if z < 0 else -1.1), 0.006), mat)
     # skyline: emissive-window towers around the arena
-    wins = [emissive(f"win{i}", c, 1.6) for i, c in enumerate([(0.1, 0.8, 1), (1, 0.15, 0.6), (1, 0.6, 0.1)])]
-    for k in range(70):
-        a = random.uniform(0, math.tau); r = random.uniform(8, 17)
+    wins = [emissive(f"win{i}", c, 1.3) for i, c in enumerate([(0.1, 0.8, 1), (1, 0.15, 0.6), (1, 0.6, 0.1)])]
+    for k in range(80):
+        a = random.uniform(math.radians(200), math.radians(340)) if k < 52 else random.uniform(0, math.tau); r = random.uniform(9, 15) if k < 52 else random.uniform(14, 22)
         h = random.uniform(5, 20); w = random.uniform(1.2, 2.8)
         box(f"Tower{k}", (w, w, h), (math.cos(a) * r, math.sin(a) * r, h / 2 - 0.6), dark)
         for j in range(random.randint(4, 9)):    # lit window bands

@@ -62,7 +62,9 @@ async function startGame(msg){
   const errs=[validateDeck(d0),validateDeck(d1)].flat();if(errs.length)return send({ev:'error',msg:'Deck illégal : '+errs[0]});
   game=Game.create([d0,d1],[human,FastPolicy],{seed:msg.seed||7,names:['Vous','IA'],hooks:{
     log(m){send({ev:'log',msg:String(m)});},
-    async ui(evt,data){send({ev:'state',state:snapshot(game)});send({ev:'fx',name:evt,data:{p:data?.p,uid:data?.inst?.uid,id:data?.inst?.id}});}}});
+    async ui(evt,data){send({ev:'state',state:snapshot(game)});const src=data?.inst||data?.c||data?.u||data?.b||null,tg=data?.t||(data?.target&&data.target.kind==='unit'?game.byUid(data.target.uid):null)||null;
+      send({ev:'fx',name:evt,data:{p:data?.p,uid:src?.uid||null,id:src?.id||null,tuid:tg?.uid||null,targetKind:data?.target?.kind||null,
+        pu:data?.pu??null,pt:data?.pt??null,die:data?.die?{sides:data.die.sides,value:data.die.value}:null}});}}});
   try{await game.run();send({ev:'state',state:snapshot(game)});send({ev:'over',winner:game.s.winner,reason:game.s.winReason});}
   catch(e){if(e instanceof GameOver)send({ev:'over',winner:e.winner,reason:e.reason||e.message});else send({ev:'error',msg:String(e.stack||e).slice(0,400)});}
 }
