@@ -16,6 +16,14 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   config:()=>NightCityRPG.contracts.map(c=>({...c,valid:!!PRESETS[c.enemy]&&!validateDeck(PRESETS[c.enemy]).length,cardValid:!!CARDS[c.card]})),
   active:()=>S.game?.s?.rpgContract||null,
   ambience:()=>CityAmbience.active(),
+   cityHydrationProbe:async()=>{
+    document.querySelector('#cityLaunch').click();
+    const view=document.querySelector('.city-screen'),hero=view.querySelector('.city-hero'),map=view.querySelector('.city-map'),target=view.querySelector('#cityMainStory'),scroll=view.querySelector('.city-scroll');
+    target.focus({preventScroll:true});scroll.scrollTop=24;const offset=scroll.scrollTop;
+    const ready=await CityArt.load();await Promise.resolve();
+    return {ready,view:view===document.querySelector('.city-screen')&&view.isConnected,hero:hero.isConnected,map:map.isConnected,
+     focus:document.activeElement===target,scroll:scroll.scrollTop===offset,artCount:CityArt.count()};
+   },
   route:(id,choice)=>NightCityRPG.route(id,choice,storyController().read()),
   branches:()=>JSON.parse(JSON.stringify(CITY_BRANCHES)),
   inspectRoutes:id=>[0,1].map(choice=>NightCityRPG.outcome(id,{routes:{[id]:choice}})),
@@ -118,7 +126,9 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   const initial=await state();assert.equal(initial.totals.balance,0);assert.equal(initial.totals.xp,0);
   const config=await page.evaluate(()=>window.__primeRpgAudit.config());
   assert.equal(config.length,6);assert(config.every(c=>c.valid&&c.cardValid));
-  await page.locator('#cityLaunch').click();
+  const cityHydration0=await page.evaluate(()=>window.__primeRpgAudit.cityHydrationProbe());
+  console.log(JSON.stringify({check:'city-cache-stable-dom',...cityHydration0}));
+  assert.deepEqual(cityHydration0,{ready:true,view:true,hero:true,map:true,focus:true,scroll:true,artCount:0},'Background artwork hydration must preserve the existing city screen');
   await visual('02-city-original-landscape','.city-hero');
   await visual('03-map-landscape','.city-map');
   await page.locator('[data-city-tab="profile"]').click();
@@ -274,7 +284,9 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('[data-hq-status]').filter({hasText:'150/150'}).waitFor({timeout:30000});
   await ctx.setOffline(true);await page.setViewportSize({width:390,height:844});
   await visual('06-home-portrait','#storyLaunch');
-  await page.locator('#cityLaunch').click();
+  const cityHydration2=await page.evaluate(()=>window.__primeRpgAudit.cityHydrationProbe());
+  console.log(JSON.stringify({check:'city-cache-stable-dom',...cityHydration2}));
+  assert.deepEqual(cityHydration2,{ready:true,view:true,hero:true,map:true,focus:true,scroll:true,artCount:2},'Background artwork hydration must preserve the existing city screen');
   await page.waitForFunction(()=>document.querySelector('.city-hero img')?.naturalWidth===640);
   await page.locator('[data-city-tab="profile"]').click();
   assert.match(await page.locator('[data-city-art-count]').innerText(),/^2 /,'HD pack survives reload');
