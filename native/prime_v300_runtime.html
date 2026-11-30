@@ -2907,6 +2907,7 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
     const binary=atob(value),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
     if(bytes.length>limit)throw Error('Ressource trop volumineuse.');
     if(type==='video/mp4'&&(bytes.length<16||String.fromCharCode(...bytes.slice(4,8))!=='ftyp'))throw Error('Conteneur MP4 invalide.');
+    if(type==='video/webm'&&(bytes.length<16||bytes[0]!==0x1a||bytes[1]!==0x45||bytes[2]!==0xdf||bytes[3]!==0xa3))throw Error('Conteneur WebM invalide.');
     if(type==='image/webp'&&(bytes.length<16||String.fromCharCode(...bytes.slice(0,4))!=='RIFF'||String.fromCharCode(...bytes.slice(8,12))!=='WEBP'))throw Error('Image WebP invalide.');
     return new Blob([bytes],{type});
   }
@@ -2915,13 +2916,13 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
     try{
       im.src=still;await im.decode();
       if(im.naturalWidth<(provisional?180:640)||im.naturalHeight<(provisional?100:360)||im.naturalWidth>2048||im.naturalHeight>2048)throw Error('Dimensions du poster invalides.');
-      v.preload='metadata';v.muted=true;v.playsInline=true;
+      v.preload='auto';v.muted=true;v.playsInline=true;
       await new Promise((resolve,reject)=>{
-        v.onloadedmetadata=resolve;v.onerror=()=>reject(Error('Vidéo non lisible sur cet appareil.'));
+        v.onloadeddata=resolve;v.onerror=()=>reject(Error('Vidéo non lisible sur cet appareil : '+video.type+'.'));
         timer=setTimeout(()=>reject(Error('Délai de décodage vidéo dépassé.')),8000);v.src=movie;
       });
       if(v.videoWidth<640||v.videoHeight<360||v.videoWidth>1920||v.videoHeight>1080||!Number.isFinite(v.duration)||v.duration<.5||v.duration>30)throw Error('Dimensions ou durée de la vidéo invalides.');
-    }finally{clearTimeout(timer);v.onloadedmetadata=v.onerror=null;v.removeAttribute('src');v.load();URL.revokeObjectURL(still);URL.revokeObjectURL(movie);}
+    }finally{clearTimeout(timer);v.onloadeddata=v.onerror=null;v.removeAttribute('src');v.load();URL.revokeObjectURL(still);URL.revokeObjectURL(movie);}
   }
   async function importFilm(file){
     if(filmImporting)throw Error('Une importation est déjà en cours.');
@@ -2935,7 +2936,9 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
       for(const slot of ART_SLOTS){
         const item=frames[slot];
         if(!item||typeof item.provisional!=='boolean'||(item.provisional&&slot!=='loss'))throw Error('Plan incomplet : '+slot);
-        const video=filmBlob(item.video,'video/mp4',2.6*1024*1024),poster=filmBlob(item.poster,'image/webp',600*1024);
+        const mime=item.videoMime===undefined?'video/mp4':item.videoMime;
+        if(!['video/mp4','video/webm'].includes(mime))throw Error('Format vidéo non autorisé : '+slot);
+        const video=filmBlob(item.video,mime,2.6*1024*1024),poster=filmBlob(item.poster,'image/webp',600*1024);
         await verifyFilmClip(video,poster,item.provisional);
         clean[slot]={video,poster,provisional:item.provisional};
       }
