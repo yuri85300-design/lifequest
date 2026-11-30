@@ -133,6 +133,14 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   assert.match(await page.locator('#cinemaLine').textContent(),/Kabuki/);
   const rain=await opening.locator('.cinema-background').evaluate(e=>getComputedStyle(e,'::after').animationName);
   assert.equal(rain,'none','Reduced motion must disable P1 rain');
+  // Real Web Audio context, offline; do not mock playback or alter game progress.
+  const score=await page.evaluate(()=>['establish','arrival','event','lesson','decision','choice_a','choice_b','pre_duel','win','loss'].map(slot=>StoryCinema283.signalScore(slot)));
+  assert.equal(score.length,10);assert(score.every(x=>x&&x.notes.length===4&&x.motif.length>=3&&x.bpm>0));
+  assert.equal(new Set(score.map(x=>JSON.stringify([x.notes,x.motif,x.bpm]))).size,10);
+  const audioBefore=await state();
+  await page.locator('#cinemaSound').click();
+  await page.waitForFunction(()=>document.querySelector('.cinema-stage')?.dataset.audioState==='playing'&&document.querySelector('.cinema-stage')?.dataset.audioCue==='establish',null,{timeout:15000});
+  assert.match(await page.locator('.p1-audio-label').innerText(),/Kabuki/);
   await visual('10-p1-signal-opening','#cinemaNext');
   await page.locator('#cinemaNext').click();
   assert.equal(await opening.getAttribute('data-premium-shot'),'arrival');
@@ -140,6 +148,12 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   assert.equal(await opening.getAttribute('data-premium-shot'),'event');
   assert.equal(await opening.getAttribute('data-premium-speaker'),'MARA');
   assert.match(await page.locator('#cinemaLine').textContent(),/Signal/);
+  await page.waitForFunction(()=>document.querySelector('.cinema-stage')?.dataset.audioState==='playing'&&document.querySelector('.cinema-stage')?.dataset.audioCue==='event',null,{timeout:15000});
+  assert.match(await page.locator('.p1-audio-label').innerText(),/Mara/);
+  await page.locator('#cinemaSound').click();
+  assert.equal(await opening.getAttribute('data-audio-state'),'stopped');
+  assert.deepEqual(await state(),audioBefore,'Sound changes must not affect the campaign or economy');
+  console.log(JSON.stringify({check:'chapter-one-adaptive-score',profiles:10,offline:true,realAudioContext:true,sceneSwitch:true,mute:true,progressUnchanged:true}));
   await visual('11-p1-mara-transmission','#cinemaNext');
   await page.locator('#cinemaExit').click();
   await page.locator('.topbar [data-nav="story"]').click();
