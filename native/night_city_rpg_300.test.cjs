@@ -145,6 +145,55 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('.topbar [data-nav="story"]').click();
   await page.locator('.topbar [data-nav="home"]').click();
   await page.locator('#cityLaunch').waitFor();
+  // Synthetic, decodable H.264 fixture only exercises the film reader; the
+  // personal production artwork is intentionally not part of the public repo.
+  const clipPath=path.join(root,'film-fixture.mp4');
+  require('child_process').execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=0x163d4d:s=640x360:r=24:d=1.5','-an','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart',clipPath]);
+  const clip=fs.readFileSync(clipPath).toString('base64');fs.unlinkSync(clipPath);
+  const film=await page.evaluate(video=>{
+   const canvas=document.createElement('canvas');canvas.width=640;canvas.height=360;
+   const g=canvas.getContext('2d'),frames={};
+   for(const [i,slot] of ['establish','arrival','event','lesson','decision','pre_duel','choice_a','choice_b','win','loss'].entries()){
+    g.fillStyle='hsl('+i*29+',45%,25%)';g.fillRect(0,0,640,360);g.fillStyle='#aadddd';g.fillRect(30+i*8,50,220,80);
+    frames[slot]={video,poster:canvas.toDataURL('image/webp',.8).split(',')[1],provisional:slot==='loss'};
+   }
+   return {schema:1,kind:'prime-signal-film',chapter:'signal',frames};
+  },clip);
+  const beforeFilm=await state();
+  await page.locator('[data-open-home-menu]').first().click();
+  await page.locator('#primeFilmFile').setInputFiles({name:'film-fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(film))});
+  await page.locator('[data-film-status]').filter({hasText:'10/10 plans installés'}).waitFor({timeout:90000});
+  assert.equal(await page.evaluate(()=>StoryCinema283.artCount()),15);
+  const malformed=structuredClone(film);malformed.frames.loss.video='AAAA';
+  await page.locator('#primeFilmFile').setInputFiles({name:'film-corrupt.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(malformed))});
+  await page.locator('[data-film-status]').filter({hasText:'Import refusé'}).waitFor({timeout:90000});
+  assert.equal(await page.evaluate(async()=>Object.keys(await StoryCinema283.loadFilm()).length),10);
+  await page.locator('[data-close-home-menu]').click();
+  await ctx.setOffline(false);await page.reload();
+  await page.locator('[data-hq-status]').filter({hasText:'150/150'}).waitFor({timeout:30000});
+  await ctx.setOffline(true);
+  assert.equal(await page.evaluate(async()=>Object.keys(await StoryCinema283.loadFilm()).length),10);
+  await page.locator('#storyLaunch').click();
+  await page.locator('.p1-film-poster').waitFor();
+  assert.equal(await page.locator('.p1-film-poster').evaluate(async i=>{await i.decode();return i.naturalWidth===640;}),true);
+  assert.equal(await page.locator('.p1-film-video').evaluate(v=>v.paused&&v.hidden),true);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.waitForFunction(()=>{const v=document.querySelector('.p1-film-video');return v&&!v.hidden&&v.currentTime>0;},null,{timeout:15000});
+  await page.waitForFunction(()=>document.querySelector('.p1-film-video')?.ended,null,{timeout:15000});
+  assert.equal(await page.locator('.cinema-stage').getAttribute('data-premium-shot'),'establish','Video must never advance the story');
+  await page.locator('#cinemaMotion').click();
+  await page.waitForFunction(()=>{const v=document.querySelector('.p1-film-video');return v&&!v.ended&&v.currentTime<1.4;});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>{const v=document.querySelector('.p1-film-video');return v?.paused&&v.hidden;});
+  await page.locator('#cinemaNext').click();
+  assert.equal(await page.locator('.cinema-stage').getAttribute('data-premium-shot'),'arrival');
+  await page.locator('#cinemaExit').click();
+  assert.equal(await page.locator('.p1-film-video').count(),0);
+  await page.locator('.topbar [data-nav="story"]').click();
+  await page.locator('.topbar [data-nav="home"]').click();
+  assert.deepEqual(await state(),beforeFilm,'Import and film playback must not modify progress');
+  assert.equal(requests,count,'Film must not trigger the HQ redownload');
+  console.log(JSON.stringify({check:'interactive-film',imported:10,offline:true,reducedMotion:true,corruptImportRejected:true,realPlayback:true,noAutoAdvance:true,progressUnchanged:true}));
   const initial=await state();assert.equal(initial.totals.balance,0);assert.equal(initial.totals.xp,0);
   const config=await page.evaluate(()=>window.__primeRpgAudit.config());
   assert.equal(config.length,6);assert(config.every(c=>c.valid&&c.cardValid));
