@@ -140,7 +140,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   await page.locator('[data-city-contract="jackie"]').click();await image();
   assert.equal(await page.locator('.city-dialogue>.city-picture').getAttribute('data-city-art'),'jackie-brief');
   assert.equal(await page.locator('.city-scene-progress [aria-current="step"]').innerText(),'01\nContact');
-  assert.equal(await page.locator('.prime-scene-label').innerText(),'Contact entrant');
+  assert.equal(await page.locator('.prime-scene-label').textContent(),'Contact entrant');
   const sceneActions=page.getByRole('group',{name:'Actions du contrat'});
   assert.equal(await sceneActions.count(),1);
   assert(await sceneActions.locator('#cityAccept').isEnabled());
@@ -191,10 +191,10 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    assert.equal(await settle(c.id,{winner:0,reason:'not accepted'},false),false);
    await page.locator('#cityAccept').click();await image();
    assert((await state()).rpg.accepted.includes(c.id));
-   assert.equal(await page.locator('.prime-scene-label').innerText(),'Contrat accepté');
+   assert.equal(await page.locator('.prime-scene-label').textContent(),'Contrat accepté');
    await page.locator('#cityInvestigate').click();await image();
    assert.equal(await page.locator('[data-city-route]').count(),2);
-   assert.equal(await page.locator('.prime-scene-label').innerText(),'Enquête en cours');
+   assert.equal(await page.locator('.prime-scene-label').textContent(),'Enquête en cours');
    assert.equal(await page.locator('#cityContractPrepare').count(),0);
    const decision=completed%2;
    await page.locator('[data-city-route="'+decision+'"]').click();await image();
@@ -210,13 +210,13 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    assert.equal((await state()).rpg.won.length,completed);
    assert.equal(await settle(c.id,{winner:1,reason:'routing fixture: defeat'}),false);await image();
    assert.equal(await page.locator('.city-reward-panel.failure').count(),1);
-   assert.equal(await page.locator('.prime-scene-label').innerText(),'Rapport de défaite');
+   assert.equal(await page.locator('.prime-scene-label').textContent(),'Rapport de défaite');
    assert.deepEqual(await page.locator('.city-reward-grid strong').allTextContents(),['+0 €$','+0 XP','+0']);
    assert.equal(await settle(c.id,{winner:0,status:'incomplete',reason:'routing fixture: timeout'},false),false);
    const before=await state();
    assert.equal(await settle(c.id,{winner:0,reason:'routing fixture: victory'}),true);await image();
    assert.equal(await page.locator('.city-reward-panel.success').count(),1);
-   assert.equal(await page.locator('.prime-scene-label').innerText(),'Rapport de mission');
+   assert.equal(await page.locator('.prime-scene-label').textContent(),'Rapport de mission');
    if(c.id==='rogue')await visual('05-reward-landscape','.city-reward-panel.success');
    assert.match(await page.locator('.city-scene-progress [aria-current="step"]').innerText(),/Rapport/);
    assert((await page.locator('.city-dialogue-text').innerText()).includes(branches[c.id].options[decision].outcome));
