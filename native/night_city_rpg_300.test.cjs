@@ -90,8 +90,30 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    assert(box&&box.width>0&&box.height>0&&box.x>=-2&&box.x+box.width<=vp.width+2,'Horizontal clipping: '+name+' '+JSON.stringify(box));
    await page.screenshot({path:path.join(visualDir,name+'.png'),animations:'disabled'});
   }
-  const panorama=await page.locator('[data-prime-home-art]').evaluate(async img=>{await img.decode();return {src:img.getAttribute('src'),w:img.naturalWidth,h:img.naturalHeight,hidden:img.hidden};});
-  assert(!panorama.hidden&&panorama.src.startsWith('blob:')&&panorama.w>=640&&panorama.h>=360,'Actual HQ panorama must decode');
+  // Wait for offline IndexedDB hydration and collect evidence even on failure.
+  let hydrationError=null;
+  try{
+   await page.waitForFunction(()=>{
+    const img=document.querySelector('[data-prime-home-art]'),source=StoryCinema283.frameArt('signal','establish');
+    return img&&!img.hidden&&source&&img.getAttribute('src')===source&&img.complete&&img.naturalWidth>0;
+   },null,{timeout:15000});
+  }catch(error){hydrationError=String(error.message);}
+  const panorama=await page.locator('[data-prime-home-art]').evaluate(async img=>{
+   let decodeError=null;try{await img.decode();}catch(error){decodeError=String(error.message);}
+   const src=img.getAttribute('src')||'',expected=StoryCinema283.frameArt('signal','establish')||'';
+   const rect=img.getBoundingClientRect(),style=getComputedStyle(img);
+   return {sourceType:src.split(':')[0],expectedType:expected.split(':')[0],matchesCache:!!expected&&src===expected,
+    w:img.naturalWidth,h:img.naturalHeight,hidden:img.hidden,complete:img.complete,
+    display:style.display,visibility:style.visibility,box:{w:rect.width,h:rect.height},decodeError};
+  });
+  console.log(JSON.stringify({check:'hq-home-panorama-offline',hydrationError,panorama}));
+  await page.screenshot({path:path.join(visualDir,'00-home-panorama-diagnostic.png'),animations:'disabled'});
+  assert.equal(hydrationError,null,'HQ panorama hydration failed: '+JSON.stringify(panorama));
+  assert.equal(panorama.decodeError,null,'HQ panorama failed to decode: '+JSON.stringify(panorama));
+  assert(!panorama.hidden&&panorama.sourceType==='blob'&&panorama.matchesCache&&panorama.w>=640&&panorama.h>=360,
+   'Actual HQ panorama must decode at >=640x360 from the original offline cache: '+JSON.stringify(panorama));
+  assert(panorama.display!=='none'&&panorama.visibility!=='hidden'&&panorama.box.w>0&&panorama.box.h>0,
+   'HQ panorama must occupy visible layout: '+JSON.stringify(panorama));
   await visual('01-home-landscape','#storyLaunch');
   const initial=await state();assert.equal(initial.totals.balance,0);assert.equal(initial.totals.xp,0);
   const config=await page.evaluate(()=>window.__primeRpgAudit.config());
