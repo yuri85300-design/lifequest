@@ -123,6 +123,28 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   assert(panorama.display!=='none'&&panorama.visibility!=='hidden'&&panorama.box.w>0&&panorama.box.h>0,
     'Home panorama must occupy visible layout: '+JSON.stringify(panorama));
   await visual('01-home-landscape','#storyLaunch');
+  // P1 opening: check the real offline first scene, then exit without changing
+  // narrative choices or rewards. Reduced motion must preserve readable text.
+  await page.locator('#storyLaunch').click();
+  const opening=page.locator('.cinema-stage[data-premium-scene="signal"]');
+  await opening.waitFor();
+  assert.equal(await opening.getAttribute('data-premium-shot'),'establish');
+  assert.equal(await opening.locator('[data-story-frame="establish"]').evaluate(async i=>{await i.decode();return i.naturalWidth>0;}),true);
+  assert.match(await page.locator('#cinemaLine').textContent(),/Kabuki/);
+  const rain=await opening.locator('.cinema-background').evaluate(e=>getComputedStyle(e,'::after').animationName);
+  assert.equal(rain,'none','Reduced motion must disable P1 rain');
+  await visual('10-p1-signal-opening','#cinemaNext');
+  await page.locator('#cinemaNext').click();
+  assert.equal(await opening.getAttribute('data-premium-shot'),'arrival');
+  await page.locator('#cinemaNext').click();
+  assert.equal(await opening.getAttribute('data-premium-shot'),'event');
+  assert.equal(await opening.getAttribute('data-premium-speaker'),'MARA');
+  assert.match(await page.locator('#cinemaLine').textContent(),/Signal/);
+  await visual('11-p1-mara-transmission','#cinemaNext');
+  await page.locator('#cinemaExit').click();
+  await page.locator('.topbar [data-nav="story"]').click();
+  await page.locator('.topbar [data-nav="home"]').click();
+  await page.locator('#cityLaunch').waitFor();
   const initial=await state();assert.equal(initial.totals.balance,0);assert.equal(initial.totals.xp,0);
   const config=await page.evaluate(()=>window.__primeRpgAudit.config());
   assert.equal(config.length,6);assert(config.every(c=>c.valid&&c.cardValid));
@@ -171,6 +193,7 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   assert.equal(await page.locator('[data-city-contract]:not([disabled])').count(),1);
   await page.locator('[data-city-contract="jackie"]').click();await image();
   assert.equal(await page.locator('.city-dialogue>.city-picture').getAttribute('data-city-art'),'jackie-brief');
+  assert.equal(await page.locator('.city-contract-screen').getAttribute('data-premium-contract'),'jackie');
   assert.equal(await page.locator('.city-scene-progress [aria-current="step"]').innerText(),'01\nContact');
   assert.equal(await page.locator('.prime-scene-label').textContent(),'Contact entrant');
   const sceneActions=page.getByRole('group',{name:'Actions du contrat'});
