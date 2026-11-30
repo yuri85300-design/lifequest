@@ -1,5 +1,5 @@
 'use strict';
-/* PRIME 2.9.1 — a player who updates keeps EVERYTHING.
+/* PRIME 2.9.2 — a player who updates keeps EVERYTHING.
  * Creates real data with the OLD build (custom deck, draft, collection, NIGHTMARE decks and champion,
  * settings), then opens the NEW build on the SAME origin (same localStorage, same IndexedDB) and checks:
  *   - every saved value is still there, byte for byte, after visiting every screen that reads it;

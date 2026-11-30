@@ -183,3 +183,20 @@ identique à celui de 2.9.0) ni aux candidats 3.0 en cours.
 
 Non modifié : sur Android, la campagne reste bloquée tant que les images HQ ne sont pas téléchargées (choix de
 conception) ; aucun test sur appareil physique.
+
+## 2.9.2 — « Effet en attente » lisible
+
+Capture joueur : l'écran « Effet en attente : choisissez le prochain à résoudre » affichait le texte écrasé dans une
+colonne de 58 px (lettre par lettre : « Zetatec / h — / spent ») et ne disait pas ce que faisait chaque effet.
+
+- **Cause de la mise en page** : `.choice-target` est une grille à 3 colonnes (vignette 58 px, texte, flèche) ; une
+  option sans image n'a que 2 éléments, donc le texte tombait dans la colonne de la vignette. Corrigé par une
+  variante `.no-lead` à 2 colonnes.
+- **Contenu** : le moteur nommait l'événement en anglais brut (« spent ») et ne donnait aucun texte. Il affiche
+  désormais « Carte — ÉPUISÉE » (noms français pour tous les événements) et le texte de la carte sous le nom.
+  Seuls les libellés de la fenêtre de choix changent ; les simulations ne passent pas par là (aucun effet sur les
+  règles ni les 359 oracles).
+- **Test** `pending_effects_292.cjs` : mise en page à 390 et 320 px, texte affiché, et vraie fenêtre de choix
+  produite par le moteur avec deux effets. Échoue sur 2.9.1, passe sur 2.9.2.
+- La garde moteur de `prime-audit` est épinglée sur `prime_v292` le temps de la publication (le manifeste dit
+  encore 2.9.1) ; ensuite `extract_engine.cjs` suit `updates/latest.json`.

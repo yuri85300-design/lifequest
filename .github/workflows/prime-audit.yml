@@ -26,7 +26,7 @@ jobs:
       - name: Verify runtime JavaScript parses
         run: |
           # engine.js must be byte-identical to the engine of the PUBLISHED runtime
-          node native/extract_engine.cjs --check
+          PRIME_RUNTIME=prime_v292_runtime.html node native/extract_engine.cjs --check
           node --check native/engine.js
           node --check native/ai-worker.js
       - name: Pairwise 150-card checks and AI self-play
