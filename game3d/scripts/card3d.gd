@@ -1,0 +1,73 @@
+extends Node3D
+## One physical card: the Blender mesh (card.glb) + a live face drawn from the rules data.
+class_name Card3D
+
+const CARD_GLB := preload("res://assets/card.glb")
+const SCALE := 1.35
+const COLORS := {"Red": Color(0.95, 0.2, 0.3), "Blue": Color(0.2, 0.55, 1.0), "Green": Color(0.2, 0.85, 0.45),
+	"Yellow": Color(1.0, 0.8, 0.2), "Purple": Color(0.7, 0.35, 1.0)}
+
+var uid := 0
+var card_id := ""
+var target_pos := Vector3.ZERO
+var target_rot := Vector3.ZERO
+var _vp: SubViewport
+
+func setup(id: String, data: Dictionary, power_override = null, face_up := true) -> void:
+	card_id = id
+	scale = Vector3.ONE * SCALE
+	add_child(CARD_GLB.instantiate())
+	if not face_up:
+		rotation_degrees.x = 180.0
+		return
+	_vp = SubViewport.new()
+	_vp.size = Vector2i(252, 352)
+	_vp.transparent_bg = false
+	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_vp)
+	var accent: Color = COLORS.get(str(data.get("color", "")), Color(0.3, 0.8, 1.0))
+	var bg := ColorRect.new()
+	bg.color = Color(0.04, 0.06, 0.1)
+	bg.size = Vector2(252, 352)
+	_vp.add_child(bg)
+	var band := ColorRect.new()
+	band.color = accent
+	band.size = Vector2(252, 10)
+	_vp.add_child(band)
+	var cost := _label(str(data.get("cost", "") if data.get("cost") != null else "—"), 44, Vector2(10, 14), accent)
+	_vp.add_child(cost)
+	var pw = power_override if power_override != null else data.get("power")
+	var power := _label(str(pw) if pw != null else "", 56, Vector2(150, 284), Color.WHITE)
+	_vp.add_child(power)
+	var nm := _label(str(data.get("name", id)), 30, Vector2(10, 70), Color.WHITE, 232)
+	_vp.add_child(nm)
+	var sub := _label(str(data.get("sub", "")), 19, Vector2(10, 150), accent.lightened(0.3), 232)
+	_vp.add_child(sub)
+	var txt := _label(str(data.get("txt", "")).substr(0, 110), 16, Vector2(10, 196), Color(0.8, 0.88, 0.95), 232)
+	txt.size.y = 90
+	_vp.add_child(txt)
+	var quad := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.60, 0.84)
+	quad.mesh = qm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _vp.get_texture()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	quad.material_override = mat
+	quad.rotation_degrees.x = -90.0   # the Blender card lies flat (glTF Y-up): face the quad up
+	quad.position.y = 0.008
+	add_child(quad)
+
+func _label(t: String, size: int, pos: Vector2, col: Color, width := 120) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.position = pos
+	l.size = Vector2(width, 40)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	return l
+
+func _process(delta: float) -> void:
+	position = position.lerp(target_pos, clampf(delta * 9.0, 0.0, 1.0))
+	rotation_degrees = rotation_degrees.lerp(target_rot, clampf(delta * 9.0, 0.0, 1.0))
