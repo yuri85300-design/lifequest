@@ -2143,7 +2143,31 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
 .prime-film-import p{margin:0;font-size:12px;overflow-wrap:anywhere}
 .p1-audio-label{font-size:10px;color:#9be0e6;max-width:100%;overflow-wrap:anywhere}
 .cinema-controls #cinemaVoice{min-height:38px;white-space:normal}
- /* end PRIME visual pass */
+ /* PRIME combat: persistent independent effects layer, never intercepts touches. */
+.prime-combat-fx{position:absolute;inset:0;z-index:18;overflow:hidden;pointer-events:none;contain:layout paint}
+.prime-combat-cue{position:absolute;inset:0;pointer-events:none}
+.prime-combat-caption{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);width:max-content;max-width:76%;padding:7px 12px;border:1px solid var(--cue-color);border-left-width:3px;border-radius:4px;background:#071421ed;color:#f2f8fc;text-align:center;box-shadow:0 6px 24px #0008}
+.prime-combat-caption strong{display:block;color:var(--cue-color);font-size:clamp(12px,2.4vw,20px);letter-spacing:.11em}
+.prime-combat-caption small{display:block;margin-top:3px;font-size:clamp(10px,1.8vw,13px);line-height:1.25;overflow-wrap:anywhere}
+.prime-combat-beam{position:absolute;height:3px;transform-origin:0 50%;transform:rotate(var(--beam-angle));background:linear-gradient(90deg,transparent,var(--cue-color),#fff);box-shadow:0 0 8px var(--cue-color)}
+.prime-combat-impact{position:absolute;width:44px;height:44px;transform:translate(-50%,-50%);border:2px solid var(--cue-color);border-radius:50%;box-shadow:0 0 14px var(--cue-color)}
+.prime-combat-result{background:radial-gradient(ellipse at 50% 25%,#214539,#07111c 68%);overflow-y:auto;padding:clamp(12px,4vw,30px)}
+.prime-combat-result[data-outcome="loss"]{background:radial-gradient(ellipse at 50% 25%,#482132,#07111c 68%)}
+.prime-combat-result[data-outcome="draw"]{background:radial-gradient(ellipse at 50% 25%,#254253,#07111c 68%)}
+.prime-combat-result[data-outcome="draw"] h1{color:#a7d6e0}
+.prime-combat-summary{font-variant-numeric:tabular-nums;letter-spacing:.03em;color:#d4e5e9;font-size:14px}
+@media(prefers-reduced-motion:no-preference){
+ .prime-combat-cue:not(.quiet) .prime-combat-caption{animation:primeCue .72s ease-out both}
+ .prime-combat-beam{animation:primeBeam .32s ease-out both}
+ .prime-combat-impact{animation:primeImpact .55s ease-out both}
+ @keyframes primeCue{0%{opacity:0}15%,72%{opacity:1}100%{opacity:0}}
+ @keyframes primeBeam{0%{opacity:0;transform:rotate(var(--beam-angle)) scaleX(.05)}40%{opacity:1}100%{opacity:0;transform:rotate(var(--beam-angle)) scaleX(1)}}
+ @keyframes primeImpact{0%{opacity:1;transform:translate(-50%,-50%) scale(.55)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.7)}}
+}
+.prime-quiet-motion .prime-combat-beam,.prime-quiet-motion .prime-combat-impact,.perf-fluid .prime-combat-beam{display:none}
+.prime-quiet-motion .prime-combat-caption{animation:none!important}
+@media(prefers-reduced-motion:reduce){.prime-combat-beam,.prime-combat-impact{display:none}.prime-combat-caption{animation:none!important}}
+/* end PRIME visual pass */
 </style></head>
 <body><div id="app"></div>
 <script>
@@ -8730,6 +8754,7 @@ function mount(html) {
   app.querySelectorAll('.choice-peek-shield').forEach(el=>el.remove());
   // All update actions live inside a Menu, never as a floating footer.
   if(app.querySelector('.city-screen'))CityAmbience.stop();
+  if(app.querySelector('.board'))arenaStopAudio();
   app.innerHTML = html;
 }
 function topbar(title, back = 'home') { return `<div class="topbar"><button class="iconbtn" data-nav="${back}" aria-label="Retour">${ICON.back}</button><h2>${esc(title)}</h2><button type="button" class="iconbtn prime-top-menu" data-open-home-menu aria-label="Menu et mises à jour" aria-haspopup="dialog">${ICON.menu}</button></div>`; }
@@ -9618,31 +9643,93 @@ function unitSlot(u, side, g) {
   const fxCls = (S.fx.att === u.uid ? ' sel' : '') + (S.fx.tgt === u.uid ? ' tgt' : '') + (targetable ? ' targetable' : '');
   return `<div class="slot ${u.ready ? '' : 'spent'}">${miniHTML(u.id, { inst: u, live: true, cls: (sel ? 'sel' : '') + fxCls, attrs: `data-unit="${u.uid}"` })}</div>`;
 }
-// Effets d’arène pseudo-3D : projections néon et impact, non bloquants.
-function arenaFX(kind){
- if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || S.speed<.2)return;
- const stage=app.querySelector('.board');if(!stage)return;
- const captions={play:['DÉPLOIEMENT','UNITÉ ENTRANTE'],attack:['ATTAQUE','CIBLE VERROUILLÉE'],steal:['VOL DE GIG','POINT DE CONTRÔLE'],fight:['IMPACT','COMBAT'],defeat:['ÉLIMINÉ','UNITÉ DÉTRUITE'],roll:['+ GIG','NOUVEAU DÉ']};
- if(!captions[kind])return;
- const spark=Array.from({length:Perf.mode==='fluide'?6:13},(_,i)=>`<i class="fx-spark" style="--angle:${i*360/13}deg;--distance:${70+(i*13)%120}px"></i>`).join('');
- const fx=document.createElement('div');fx.className='arena-fx '+kind;
- fx.innerHTML=`<div class="fx-ring"></div><div class="fx-ray" style="--angle:-18deg"></div><div class="fx-ray" style="--angle:37deg"></div>${spark}<div class="fx-core">${captions[kind][0]}<small>${captions[kind][1]}</small></div>`;
- stage.appendChild(fx);setTimeout(()=>fx.remove(),1000);
- if(S.audio)arenaSound(kind);
+// PRIME combat director: consumes public UI events, never changes engine state.
+const ARENA_CUES=Object.freeze({
+ play:['DÉPLOIEMENT','#69e6fa',[330,495,660]],program:['PROGRAMME','#bda0ff',[740,550,830]],gear:['ÉQUIPEMENT','#79d9ff',[180,360,540]],
+ attack:['ATTAQUE','#ff739c',[220,110]],block:['INTERCEPTION','#77d8ff',[330,165]],fight:['CONFRONTATION','#ffac75',[105,57]],
+ steal:['TRANSFERT DE GIG','#ffdf77',[523,659,784]],roll:['GIG OBTENU','#6bd6ff',[440,660]],defeat:['UNITÉ VAINCUE','#ff7888',[180,90]],
+ ability:['CAPACITÉ ACTIVÉE','#c3a2ff',[440,587,740]],call:['LÉGENDE APPELÉE','#ffe19a',[220,330,440]],sell:['VENTE','#8ce3be',[660,880]],
+ turn:['NOUVEAU TOUR','#9cdcf0',[392,523]],win:['VICTOIRE','#92efbc',[392,494,587,784]],loss:['DÉFAITE','#ff879e',[392,311,196]],draw:['ÉGALITÉ','#a7d6e0',[392,440]]
+});
+let arenaAudio=null,arenaBus=null,arenaEpoch=0;
+const arenaQuiet=()=>app.classList.contains('prime-quiet-motion')||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||S.speed<.2;
+function arenaStopAudio(){
+ ++arenaEpoch;const bus=arenaBus;arenaBus=null;if(!bus)return;
+ try{const t=arenaAudio.currentTime;bus.gain.cancelScheduledValues(t);bus.gain.setTargetAtTime(0,t,.015);for(const n of bus.notes)try{n.stop(t+.04);}catch(_){}
+ setTimeout(()=>{try{bus.gain.disconnect();}catch(_){}},100);}catch(_){}
 }
-let arenaAudio;
-function arenaSound(kind){
+document.addEventListener('visibilitychange',()=>{if(document.hidden)arenaStopAudio();});
+async function arenaSound(kind,screen){
+ if(!S.audio||document.hidden||!screen?.isConnected)return;
+ const epoch=arenaEpoch;
  try{
-   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-   arenaAudio=arenaAudio||new AC();
-   if(arenaAudio.state==='suspended')arenaAudio.resume().catch(()=>{});
-   const now=arenaAudio.currentTime,osc=arenaAudio.createOscillator(),gain=arenaAudio.createGain();
-   osc.type=kind==='attack'?'sawtooth':'sine';osc.frequency.setValueAtTime(kind==='attack'?210:550,now);
-   osc.frequency.exponentialRampToValueAtTime(kind==='attack'?80:870,now+.14);
-   gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.055,now+.016);gain.gain.exponentialRampToValueAtTime(.0001,now+.17);
-   osc.connect(gain);gain.connect(arenaAudio.destination);osc.start(now);osc.stop(now+.19);
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  arenaAudio=arenaAudio||new AC();if(arenaAudio.state==='suspended')await arenaAudio.resume();
+  if(epoch!==arenaEpoch||!S.audio||document.hidden||!screen.isConnected)return;
+  const cue=ARENA_CUES[kind];if(!cue)return;
+  if(!arenaBus){const gain=arenaAudio.createGain();gain.gain.value=.32;gain.connect(arenaAudio.destination);arenaBus={gain,notes:new Set()};}
+  const bus=arenaBus,now=arenaAudio.currentTime,heavy=['attack','fight','defeat','block'].includes(kind);
+  const duration=heavy?.17:kind==='win'||kind==='loss'?.36:.18;
+  for(const [i,freq] of cue[2].entries()){
+   if(bus.notes.size>=16)break;
+   const at=now+i*(heavy?.035:.09),o=arenaAudio.createOscillator(),g=arenaAudio.createGain();
+   o.type=heavy?'triangle':kind==='program'?'triangle':'sine';o.frequency.setValueAtTime(freq,at);
+   if(heavy)o.frequency.exponentialRampToValueAtTime(freq*.55,at+duration);
+   g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(heavy?.20:.13,at+.018);g.gain.exponentialRampToValueAtTime(.0001,at+duration);
+   o.connect(g);g.connect(bus.gain);bus.notes.add(o);o.onended=()=>{bus.notes.delete(o);try{o.disconnect();g.disconnect();}catch(_){}};
+   o.start(at);o.stop(at+duration+.01);
+  }
  }catch(_){}
 }
+function arenaDescribe(ev,d,g){
+ const name=inst=>inst&&!inst.faceDown&&inst.faceUp!==false&&CARDS[inst.id]?cardName(CARDS[inst.id]):'Carte';
+ const actor=d.p===HUMAN?'Vous':d.p===AI?'Adversaire':'';
+ const result={kind:ev,detail:actor,from:null,to:null};
+ const uid=inst=>Number.isSafeInteger(inst?.uid)?inst.uid:null;
+ switch(ev){
+  case 'play':result.kind=CARDS[d.c?.id]?.type==='Program'?'program':CARDS[d.c?.id]?.type==='Gear'?'gear':'play';result.detail=name(d.c);result.to=uid(d.host)||uid(d.c);break;
+  case 'attack':result.detail=name(d.u)+' → '+(d.target?.kind==='gigs'?'Gigs adverses':name(g.byUid(d.target?.uid)));result.from=uid(d.u);result.to=d.target?.kind==='gigs'?'rail':d.target?.uid;break;
+  case 'block':result.detail=name(d.b);result.to=uid(d.b);break;
+  case 'fight':result.detail=name(d.u)+' '+d.pu+' — '+d.pt+' '+name(d.t);result.from=uid(d.u);result.to=uid(d.t);break;
+  case 'steal':case 'roll':result.detail=actor+' · d'+d.die?.sides+' : '+d.die?.value;result.to='rail';break;
+  case 'call':case 'ability':case 'defeat':result.detail=name(d.inst);result.to=uid(d.inst);break;
+  case 'sell':result.detail=actor+' · vente';break;
+  case 'turn':result.detail=actor+' · tour '+Math.max(1,Math.ceil(g.s.turn/2));break;
+ }
+ return ARENA_CUES[result.kind]?result:null;
+}
+function arenaFX(kind,detail='',from=null,to=null){
+ const board=app.querySelector('.board'),screen=board?.parentElement,cue=ARENA_CUES[kind];
+ if(!screen||!cue)return;
+ if(S.audio)arenaSound(kind,screen);
+ if(document.hidden)return;
+ let layer=screen.querySelector('.prime-combat-fx');
+ if(!layer){layer=document.createElement('div');layer.className='prime-combat-fx';layer.setAttribute('aria-hidden','true');screen.append(layer);}
+ while(layer.children.length>=3)layer.firstElementChild.remove();
+ const fx=document.createElement('div');fx.className='prime-combat-cue';fx.dataset.cue=kind;fx.style.setProperty('--cue-color',cue[1]);
+ const label=document.createElement('div');label.className='prime-combat-caption';
+ const title=document.createElement('strong');title.textContent=cue[0];const sub=document.createElement('small');sub.textContent=String(detail).slice(0,160);
+ label.append(title,sub);fx.append(label);
+ if(!arenaQuiet()){
+  const bounds=layer.getBoundingClientRect();
+  const point=key=>{
+   const el=key==='rail'?board.querySelector('#rail'):Number.isSafeInteger(key)?board.querySelector('[data-unit="'+key+'"],[data-leg="'+key+'"]'):null;
+   if(!el)return null;const r=el.getBoundingClientRect();
+   if(r.width<=0||r.height<=0||r.right<bounds.left||r.left>bounds.right||r.bottom<bounds.top||r.top>bounds.bottom)return null;
+   return {x:r.left+r.width/2-bounds.left,y:r.top+r.height/2-bounds.top};
+  };
+  const src=point(from),dst=point(to);
+  if(src&&dst&&src.x!==dst.x||src&&dst&&src.y!==dst.y){
+   const beam=document.createElement('i');beam.className='prime-combat-beam';const dx=dst.x-src.x,dy=dst.y-src.y;
+   beam.style.left=src.x+'px';beam.style.top=src.y+'px';beam.style.width=Math.hypot(dx,dy)+'px';beam.style.setProperty('--beam-angle',Math.atan2(dy,dx)+'rad');fx.append(beam);
+  }
+  if(dst){
+   const ring=document.createElement('i');ring.className='prime-combat-impact';ring.style.left=dst.x+'px';ring.style.top=dst.y+'px';fx.append(ring);
+  }
+ }else fx.classList.add('quiet');
+ layer.append(fx);setTimeout(()=>fx.remove(),kind==='turn'?850:720);
+}
+function arenaEvent(ev,d,g){const cue=arenaDescribe(ev,d,g);if(cue)arenaFX(cue.kind,cue.detail,cue.from,cue.to);}
 
 let lastBoardNode=null,lastBoardHTML=null;
 function render() {
@@ -9830,7 +9917,7 @@ function gameMenu() {
   sc.querySelector('[data-action-journal]').onclick=()=>actionJournalSheet();
   sc.querySelector('[data-guide]').onclick=()=>{closeSheet();combatGuide();};
   sc.querySelector('[data-tactical-situation]').onclick=()=>{closeSheet();tacticalSituation();};
-  sc.querySelector('[data-audio]').onclick=()=>{S.audio=!S.audio;store.set('audio',S.audio);closeSheet();};
+  sc.querySelector('[data-audio]').onclick=()=>{S.audio=!S.audio;store.set('audio',S.audio);if(!S.audio)arenaStopAudio();closeSheet();};
   sc.querySelector('[data-perf]').onclick=()=>{Perf.toggle();closeSheet();toast(Perf.mode==='fluide'?'Mode fluidité activé':'Effets complets activés',1600);};
   sc.querySelector('[data-readable]').onclick=()=>{Readability.toggle();closeSheet();toast(Readability.active?'Lisibilité renforcée activée':'Affichage standard activé',2200);};
   sc.querySelector('[data-large]').onclick=()=>{Comfort.toggle('large');closeSheet();gameMenu();};
@@ -9950,18 +10037,18 @@ async function startGame(resume=false,rpgContract=null) {
       const ai = d.p === AI; const nm = x => esc(g.name(x));
       switch (ev) {
         case 'initialHands': case 'setupComplete': render(); break;
-        case 'roll': S.fx.fresh = d.die.uid; render(); arenaFX('roll'); await sleep(170); S.fx.fresh = null; break;
-        case 'steal': S.fx.stolen = d.die.uid; render(); arenaFX('steal'); await sleep(ai ? 600 * S.speed : 350); S.fx.stolen = null; break;
-        case 'play': render(); arenaFX('play'); if (ai) await spotlight(d.c.id, `<b>L'IA</b> ${CARDS[d.c.id].type === 'Program' ? 'lance' : CARDS[d.c.id].type === 'Gear' ? `équipe ${d.host ? 'sur ' + nm(d.host) : ''}` : 'joue'} ${nm(d.c)}`, false, 1150); break;
-        case 'call': render(); await spotlight(d.inst.id, `<b>${ai ? "L'IA" : 'Vous'}</b> ${ai ? 'appelle' : 'appelez'} ${nm(d.inst)}`, !ai, ai ? 1200 : 900); break;
-        case 'attack': S.fx.att = d.u.uid; S.fx.tgt = d.target.kind === 'unit' ? d.target.uid : null; render(); arenaFX('attack'); if (ai) await spotlight(null, `<b>${nm(d.u)}</b> attaque ${d.target.kind === 'gigs' ? 'vos Gigs' : nm(g.byUid(d.target.uid))}`, false, 800); break;
-        case 'block': S.fx.tgt = d.b.uid; render(); await spotlight(null, `<b>${nm(d.b)}</b> bloque l'attaque`, d.p === HUMAN, 700); break;
-        case 'fight': render(); arenaFX('fight'); await sleep(160 * S.speed); break;
-        case 'defeat': render(); arenaFX('defeat'); await sleep(90); break;
-        case 'sell': render(); if (ai) await spotlight(null, "<b>L'IA</b> vend une carte (+1 €$)", false, 600); break;
-        case 'ability': render(); if (ai) await spotlight(d.inst.id, `<b>L'IA</b> active ${nm(d.inst)}`, false, 1000); break;
+        case 'roll': S.fx.fresh = d.die.uid; render(); arenaEvent(ev,d,g); await sleep(170); S.fx.fresh = null; break;
+        case 'steal': S.fx.stolen = d.die.uid; render(); arenaEvent(ev,d,g); await sleep(ai ? 600 * S.speed : 350); S.fx.stolen = null; break;
+        case 'play': render(); arenaEvent(ev,d,g); if (ai) await spotlight(d.c.id, `<b>L'IA</b> ${CARDS[d.c.id].type === 'Program' ? 'lance' : CARDS[d.c.id].type === 'Gear' ? `équipe ${d.host ? 'sur ' + nm(d.host) : ''}` : 'joue'} ${nm(d.c)}`, false, 1150); break;
+        case 'call': render(); arenaEvent(ev,d,g); await spotlight(d.inst.id, `<b>${ai ? "L'IA" : 'Vous'}</b> ${ai ? 'appelle' : 'appelez'} ${nm(d.inst)}`, !ai, ai ? 1200 : 900); break;
+        case 'attack': S.fx.att = d.u.uid; S.fx.tgt = d.target.kind === 'unit' ? d.target.uid : null; render(); arenaEvent(ev,d,g); if (ai) await spotlight(null, `<b>${nm(d.u)}</b> attaque ${d.target.kind === 'gigs' ? 'vos Gigs' : nm(g.byUid(d.target.uid))}`, false, 800); break;
+        case 'block': S.fx.tgt = d.b.uid; render(); arenaEvent(ev,d,g); await spotlight(null, `<b>${nm(d.b)}</b> bloque l'attaque`, d.p === HUMAN, 700); break;
+        case 'fight': render(); arenaEvent(ev,d,g); await sleep(160 * S.speed); break;
+        case 'defeat': render(); arenaEvent(ev,d,g); await sleep(90); break;
+        case 'sell': render(); arenaEvent(ev,d,g); if (ai) await spotlight(null, "<b>L'IA</b> vend une carte (+1 €$)", false, 600); break;
+        case 'ability': render(); arenaEvent(ev,d,g); if (ai) await spotlight(d.inst.id, `<b>L'IA</b> active ${nm(d.inst)}`, false, 1000); break;
         case 'peek': if (d.p === HUMAN) await spotlight(d.inst.id, `<b>Vous regardez</b> ${nm(d.inst)}`, true, 1800); break;
-        case 'turn': S.fx = {}; render(); await spotlight(null, d.p === HUMAN ? '<b>À vous de jouer</b>' : "<b>Tour de l'IA</b>", d.p === HUMAN, 700); break;
+        case 'turn': S.fx = {}; render(); arenaEvent(ev,d,g); await spotlight(null, d.p === HUMAN ? '<b>À vous de jouer</b>' : "<b>Tour de l'IA</b>", d.p === HUMAN, 700); break;
       }
     },
   };
@@ -10025,8 +10112,11 @@ async function startGame(resume=false,rpgContract=null) {
   }
   S.resolveMain = null; S.acts = []; render(); closeSheet();
   const win = res.winner === HUMAN;
-  const ov = document.createElement('div'); ov.className = 'over';
+  const ov = document.createElement('div'); ov.className = 'over prime-combat-result';
+  ov.dataset.outcome=win?'win':res.winner===-1?'draw':'loss';
+  arenaStopAudio();if(S.audio)arenaSound(ov.dataset.outcome,app.querySelector('.board')?.parentElement);
   ov.innerHTML = `<h1 class="${win ? 'win' : 'lose'}">${win ? 'Victoire' : res.winner === -1 ? 'Égalité' : 'Défaite'}</h1><p>${esc(res.reason)}</p>${session?`<p style="max-width:340px;color:var(--sodium);font-size:.83rem">◈ Duel mémorisé. Plan testé : ${esc(window.RivalLearning.STRATEGIES[session.variant].name)}. ${esc(rivalDeckText())}</p>`:''}${S.campaignRun?`<button class="btn primary" data-nav="campaign">Continuer la campagne</button>`:''}${S.storyRun?`<button class="btn primary" data-nav="story">Retour aux Cendres du Signal</button>`:''}${g.s.rpgContract?`<button class="btn primary" id="cityResult">Rapport du contrat RPG</button>`:''}<button class="btn primary" id="again">Rejouer</button><button class="btn ghost" id="log2">Voir le journal</button><button class="btn ghost" data-nav="home">Menu principal</button>`;
+  const summary=document.createElement('div');summary.className='prime-combat-summary';summary.textContent='Gigs contrôlés : '+g.P(HUMAN).gigs.length+' — '+g.P(AI).gigs.length;ov.querySelector('h1').after(summary);
   app.appendChild(ov);
   ov.querySelector('#again').onclick = () => startGame(false,g.s.rpgContract);
   ov.querySelector('#cityResult')?.addEventListener('click',()=>cityContract(g.s.rpgContract,res.winner===HUMAN?'win':'loss'));
