@@ -33,6 +33,13 @@ jobs:
           cd updates/story-hq
           echo 'aa34ac0094efc8125aff7279aeca6d6e7db5c9679f38d4b4de11967bbd2f455c  prime-story-hq-01.bin' | sha256sum -c -
           echo '2a0713d7c04a436e53c8110a50f7fbfa23307ba4f790bef2c2f534c759933524  prime-story-hq-02.bin' | sha256sum -c -
+      - name: Installer FFmpeg pour le test de décodage vidéo réel
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version
       - name: Installer Playwright
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1 axe-core@4.10.3
