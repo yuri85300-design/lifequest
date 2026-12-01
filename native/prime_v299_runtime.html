@@ -6485,7 +6485,7 @@ const S = {
   myDeck: store.get('myDeck', 'the-heist'),
   aiDeck: store.get('aiDeck', 'embracing-power'),
   level: store.get('level', 'expert'),
-  soloStyle: store.get('soloStyleV1','adaptive'), duelStyle:'adaptive',
+  soloStyle: store.get('soloStyleV1','adaptive'), duelStyle:'adaptive', duelExperimental:null,
   forgeAuto: store.get('nightmareAutoEvolve', true) !== false, forgeCancel: false,
   speed: store.get('speed', .35),
   pseudo: store.get('pseudo', 'Joueur'),
@@ -6799,7 +6799,7 @@ const GameArchive = {
     const pt=this.timelinePoint(state),last=S.timeline[S.timeline.length-1];
     if (!last || JSON.stringify(last)!==JSON.stringify(pt)) S.timeline.push(pt);
     if (S.timeline.length>160)S.timeline.shift();
-    const save={schema:this.schema,time:Date.now(),state,level:S.level,myDeck:S.myDeck,aiDeck:S.aiDeck,pseudo:S.pseudo,duelStyle:S.duelStyle,campaignRun:S.campaignRun,storyRun:S.storyRun,
+    const save={schema:this.schema,time:Date.now(),state,level:S.level,myDeck:S.myDeck,aiDeck:S.aiDeck,pseudo:S.pseudo,duelStyle:S.duelStyle,duelExperimental:S.duelExperimental,campaignRun:S.campaignRun,storyRun:S.storyRun,
       timeline:S.timeline,events:S.eventTrace.slice(-100),session:S.duelLearner};
     const ok=store.set('gameV230',save);
     if(!ok && !this.warned){this.warned=true;toast('Sauvegarde indisponible : exporter votre partie.',4000);}
@@ -7260,7 +7260,7 @@ function deckLabScreen(key){
 
 // Competitive evolution: isolated from the historical champion, no rule certification claim.
 const CompetitiveEvolution=(()=>{
- const key='competitiveChampionV1',reportKey='competitiveReportV1';
+ const key='competitiveChampionV1',reportKey='competitiveReportV1',seedKey='competitiveSeedsV1';
  const keys=['embracing-power','the-heist','maelstrom','voodoo','netrunners'];
  const dimensions=['Économie','Déploiement','Vol de Gigs','Contrôle','Synergies','Défense','Tempo','Capacités'];
  const validWeights=w=>Array.isArray(w)&&w.length===8&&w.every(x=>Number.isFinite(x)&&x>=.25&&x<=2.8);
@@ -7282,17 +7282,18 @@ const CompetitiveEvolution=(()=>{
   const x=store.get(key,null);
   if(!x||x.rulesHash!==PRETRAINED_BRAIN.rulesHash||x.mode!=='EXPERIMENTAL_UNCERTIFIED'||!validWeights(x.weights)||!x.validation?.accepted)return null;
   const v=x.validation;
-  if(![100,300,600].includes(v.n)||v.clusters!==v.n/2||v.wins+v.losses+v.draws!==v.n||v.errors||v.incomplete||v.rate<.58||!(v.lower>.5))return null;
+  if(![100,300,600].includes(v.n)||v.clusters!==v.n/2||![v.wins,v.losses,v.draws].every(x=>Number.isInteger(x)&&x>=0)||v.wins+v.losses+v.draws!==v.n||v.errors||v.incomplete||!Number.isFinite(v.rate)||v.rate<.58||v.rate>1||Math.abs(v.rate-(v.wins+.5*v.draws)/v.n)>1e-9||!(v.lower>.5&&v.lower<=v.rate))return null;
   return {...x,plans:plansOf(x.plans)};
  }
  const last=()=>store.get(reportKey,null);
+ function reserveSeed(seed){if(!Number.isInteger(seed)||seed<0||seed>999999)throw Error('Série invalide.');const raw=store.get(seedKey,[]);const used=Array.isArray(raw)?raw:[];if(used.includes(seed))throw Error('Série déjà utilisée : choisissez un autre nombre pour conserver une validation indépendante.');if(!store.set(seedKey,[...used,seed]))throw Error('Impossible de réserver la série en stockage local.');}
  const policy=(w,p)=>DeckPlanAI.makePolicy(w,p,{noise:.06});
  function schedule(n,seed,phase){
   if(!Number.isInteger(n)||n<10||n%10)throw Error('Volume invalide');
   // Domain-separated phase seeds; mirrored seats share the same two decks and deal seed.
   return Array.from({length:n},(_,k)=>{
    const pair=Math.floor(k/2),seat=k%2,a=pair%keys.length,b=(a+1+Math.floor(pair/keys.length)%4)%keys.length;
-   return {pair,seat,a:keys[a],b:keys[b],seed:(Math.imul(seed,104729)+Math.imul(phase,15485863)+pair*7919)|0,style:['aggro','defense','control','economy','adaptive'][pair%5]};
+   return {pair,seat,a:keys[a],b:keys[b],seed:(Math.imul(seed,104729)+Math.imul(phase,15485863)+pair*7919)|0,style:['aggro','defense','control','economy','adaptive'][(pair+Math.floor(pair/5))%5]};
   });
  }
  async function duel(w,plans,opponent,sc){
@@ -7349,7 +7350,7 @@ const CompetitiveEvolution=(()=>{
   const candidate={mode:result.mode,rulesHash:result.rulesHash,seed:result.seed,weights:result.weights,plans:result.plans,validation:result.validation,time:Date.now()};
   return {stored:true,promoted:store.set(key,candidate)};
  }
- return {run,read,last,save,verdict,schedule,mutate,dimensions};
+ return {run,read,last,save,reserveSeed,verdict,schedule,mutate,dimensions};
 })();
 
 function deckStatsScreen(){
@@ -8714,6 +8715,7 @@ function bindCompetitivePanel(){
    '<p>'+CompetitiveEvolution.dimensions.map((name,j)=>esc(name)+' : '+r.reference.weights[j].toFixed(2)+' → '+r.weights[j].toFixed(2)).join(' · ')+'</p>';
  };
  render(CompetitiveEvolution.last());
+ seed.value=String(Math.floor(Math.random()*1000000));
  stop.onclick=()=>{cancelled=true;stop.disabled=true;status.textContent='Interruption demandée…';};
  exportBtn.onclick=()=>{const r=CompetitiveEvolution.last();if(r)downloadPrimeJson('7gigs-ligue-evolutive.json',r);};
  tryBtn.onclick=()=>{if(!CompetitiveEvolution.read())return;S.soloStyle='experimental';S.level='normal';store.set('soloStyleV1',S.soloStyle);store.set('level',S.level);setupScreen();};
@@ -8722,6 +8724,7 @@ function bindCompetitivePanel(){
   busy=true;cancelled=false;S.training=true;run.disabled=mode.disabled=seed.disabled=true;stop.disabled=false;
   const cfg={quick:{generations:2,training:10,validation:100},standard:{generations:3,training:20,validation:300},deep:{generations:4,training:30,validation:600}}[mode.value];
   try{
+   CompetitiveEvolution.reserveSeed(Number(seed.value));
    const result=await CompetitiveEvolution.run({...cfg,seed:Number(seed.value),stop:()=>cancelled||!panel.isConnected,progress:(n,max,label)=>{if(panel.isConnected){progress.max=max;progress.value=n;status.textContent=n+'/'+max+' · '+label;}}});
    if(cancelled||!panel.isConnected)return;
    const saved=CompetitiveEvolution.save(result);render(result);progress.max=Math.max(1,result.done);progress.value=result.done;
@@ -8979,7 +8982,7 @@ function setupScreen() {
     <div class="sim-setup-split"><div><label for="pseudo">Votre nom</label><input class="search sim-pseudo" id="pseudo" maxlength="16" value="${esc(S.pseudo)}"></div>
     <div><label for="lvl">Intelligence de l'adversaire</label><select class="sim-select" id="lvl">${Object.entries(LEVELS).map(([k,v])=>`<option value="${k}" ${S.level===k?'selected':''}>${v[0]} · ${v[1]}</option>`).join('')}</select></div></div>
     <label for="soloStyle">Style de jeu adverse</label><select class="sim-select" id="soloStyle">${DeckLab.availableSoloProfiles().map(k=>`<option value="${k}" ${DeckLab.sanitizeStyle(S.soloStyle)===k?'selected':''}>${esc(DeckLab.labels[k])}</option>`).join('')}</select>
-    <p class="sim-hint" id="soloStyleHint">Styles spécialisés : recherche tactique en Tactique+ et NIGHTMARE. La contre-stratégie s’ajuste au plateau public, sans consulter vos cartes cachées. Les duels spécialisés n’entraînent pas le champion.</p>
+    <p class="sim-hint" id="soloStyleHint">Styles spécialisés : recherche tactique en Tactique+ et NIGHTMARE. La contre-stratégie s’ajuste au plateau public, sans consulter vos cartes cachées. Les duels spécialisés n’entraînent pas le champion. Le profil évolutif expérimental, s’il est disponible, utilise exactement la politique pondérée rapide validée par la ligue, sans recherche tactique supplémentaire.</p>
     <div class="prime-opponent-brief" id="rivalBrief" role="status" aria-live="polite"></div>
     <div class="sim-hint"><b>NIGHTMARE</b> évalue plusieurs coups et les ripostes possibles avec une politique historique conservée, mais non certifiée sur cette version. Certaines décisions peuvent prendre plus de temps.</div>
     <div class="sim-hint" style="border-left:3px solid var(--sodium)">${S.learningEnabled ? '◈ Apprentissage activé : l’IA mémorise vos duels et adapte ses stratégies en Tactique+ et NIGHTMARE (Initiation sert à collecter les observations). '+(window.RivalLearning.summary(S.rivalMemory, D[S.myDeck]).deck?.games || 0)+' duel(s) enregistrés contre ce deck.' : 'Apprentissage désactivé : le duel ne sera pas mémorisé.'}</div>
@@ -9498,7 +9501,8 @@ async function startGame(resume=false) {
   const tacticalProfile=(g,i)=>S.duelStyle==='adaptive'?null:DeckLab.profileBrain(S.duelStyle,{weights:window.AIChampion(),plans:window.AIPlanChampion()},g,i);
   const tacticalFallback=(profile)=>DeckPlanAI.makePolicy(profile?profile.weights:window.AIChampion(),profile?profile.plans:window.AIPlanChampion(),{noise:.03});
 
-  const experimental=S.duelStyle==='experimental'?CompetitiveEvolution.read():null;
+  const experimental=S.duelStyle==='experimental'?(restore?.duelExperimental&&Array.isArray(restore.duelExperimental.weights)&&restore.duelExperimental.weights.length===8&&restore.duelExperimental.weights.every(w=>Number.isFinite(w)&&w>=.25&&w<=2.8)?restore.duelExperimental:CompetitiveEvolution.read()):null;
+  S.duelExperimental=experimental?{weights:structuredClone(experimental.weights),plans:structuredClone(experimental.plans)}:null;
   // Use exactly the fast weighted policy evaluated by the independent holdout, not the untested search wrapper.
   const playerAI = experimental?DeckPlanAI.makePolicy(experimental.weights,experimental.plans,{noise:.06}):S.level==='facile' ? baseAI : {
     ...baseAI,
