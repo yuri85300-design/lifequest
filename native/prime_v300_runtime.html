@@ -4042,6 +4042,16 @@ class Game {
   // -------------------------------------------------- Pending Resolution --
   // 10.11-10.16 : les effets attendent leur fenêtre; l'effet en cours finit avant les nouveaux.
   // Les tâches sont liées à l'instance déclenchante, même si elle quitte le terrain ensuite.
+  // Texte lisible d'un effet en attente : ce que la carte fait, pour que le joueur choisisse en connaissance de cause.
+  effectText(inst) {
+    const t = String(this.def(inst)?.txt || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    return t.length > 170 ? t.slice(0, 167) + '…' : t;
+  }
+  eventLabel(ev) {
+    return ({ spent: 'ÉPUISÉE', steal: 'VOL', attack: 'ATTAQUE', draw: 'PIOCHE', defeated: 'VAINCU', sold: 'VENDUE', legendCalled: 'LÉGENDE APPELÉE',
+      cardPlayed: 'CARTE JOUÉE', fight: 'COMBAT', fightWon: 'COMBAT GAGNÉ', blocked: 'BLOQUÉ', turnStart: 'DÉBUT DE TOUR', turnEnd: 'FIN DE TOUR',
+      gigRolled: 'GIG LANCÉ', gigGained: 'GIG GAGNÉ', gigAdjusted: 'GIG AJUSTÉ' })[ev] || ev;
+  }
   queueEffect(owner, label, run, metadata = {}) {
     if (this._pendingEffects.length > 1000) throw new Error('Chaîne d’effets trop longue (1000)');
     this._pendingEffects.push({ owner, label, run, serial: ++this._effectSerial, ...metadata });
@@ -4070,7 +4080,7 @@ class Game {
         if (choices.length > 1) {
           // 10.12 : le contrôleur détermine l'ordre. Pas de clic pour les simulations.
           if (!this.hooks.sim) {
-            const values = choices.map(e => ({ label: e.label, value: e.serial, score: e.priority || 0 }));
+            const values = choices.map(e => ({ label: e.label, value: e.serial, score: e.priority || 0, desc: e.desc || '' }));
             const selected = await this.pickOne(owner, 'Effet en attente : choisissez le prochain à résoudre', values);
             chosen = choices.find(e => e.serial === selected) || chosen;
           } else {
@@ -4097,7 +4107,7 @@ class Game {
         if (!h) continue;
         if (src.zone !== 'gear' && !this.where(src.inst.uid)) continue;
         const inst = src.inst;
-        this.queueEffect(i, `${this.name(inst)} — ${ev}`, () => h(this, inst, data, src), { event: ev, source: inst.uid, priority: this.triggerPriority(inst, ev) });
+        this.queueEffect(i, `${this.name(inst)} — ${this.eventLabel(ev)}`, () => h(this, inst, data, src), { desc: this.effectText(inst), event: ev, source: inst.uid, priority: this.triggerPriority(inst, ev) });
       }
     }
     if (!this._timingDepth && !this._resolvingEffects) await this.resolvePending();
@@ -4346,7 +4356,7 @@ class Game {
       if (opt.rushUnits) this.flag(c, 'rushUnits', 'turn');
       this.log(`${p.name} joue ${this.name(c)} (unité, ${this.basePower(c)} de puissance).`, 'play');
       await this.ui('play', { p: i, c });
-      if (d.onPlay) this.queueEffect(i, this.name(c)+" — JEU", () => d.onPlay(this, c, i));
+      if (d.onPlay) this.queueEffect(i, this.name(c)+" — JEU", () => d.onPlay(this, c, i), { desc: this.effectText(c) });
     } else if (d.type === 'Gear') {
       let host = hostUid ? this.byUid(hostUid) : null;
       if (!host || !this.gearHosts(i).includes(host)) {
@@ -4422,7 +4432,7 @@ class Game {
       await this.withTimingWindow(async () => {
         await this.emit('spent', { inst: u, p: i, forAttack: true });
         const d = this.def(u);
-        if (d.onAttack) this.queueEffect(i, this.name(u)+' — ATTAQUE', () => d.onAttack(this,u,i,A));
+        if (d.onAttack) this.queueEffect(i, this.name(u)+' — ATTAQUE', () => d.onAttack(this,u,i,A), { desc: this.effectText(u) });
         for (const gr of u.gear.slice()) { const gd = this.def(gr); if (gd.onHostAttack) this.queueEffect(i, this.name(gr)+' — ATTAQUE', () => gd.onHostAttack(this,gr,u,i,A)); }
         await this.emit('attack', { attacker: u, p: i, A });
       });
@@ -9695,6 +9705,7 @@ function choiceSheet(g, i, req) {
       let left = '', title = esc(o.label), small = '';
       if (o.card) { const d = CARDS[o.card.id]; left = miniHTML(o.card.id, { inst: o.card, live: g.onField(o.card), decorative: true }); title = esc(cardName(d)); const w = g.where(o.card.uid); small = w ? ({ field: g.controllerOf(o.card) === HUMAN ? 'Votre terrain' : 'Terrain adverse', hand: 'Votre main', trash: 'Rebut', legends: 'Légende', deck: 'Deck' }[w.zone] || '') : ''; if (d.type === 'Unit' && w && w.zone === 'field') small += `, puissance ${g.eff(o.card)}${o.card.ready ? '' : ', épuisée'}`; }
       else if (o.gig) { const mine = g.P(HUMAN).gigs.includes(o.gig); left = `<span style="width:40px;height:40px;display:inline-block">${dieSVG(o.gig.sides, o.gig.value, mine ? '#ffb347' : '#f2668b')}</span>`; small = mine ? 'Votre Gig' : 'Gig adverse'; }
+      else if (o.desc) { small = o.desc; }
       else if (/^d\d+$/.test(o.label)) { left = `<span style="width:40px;height:40px;display:inline-block">${dieSVG(+o.label.slice(1), null, '#ffb347', { empty: true })}</span>`; }
       return `<button type="button" class="opt choice-target" data-k="${k}" aria-label="${title}${small ? ' — '+esc(small) : ''}" aria-pressed="false">${left}<span class="t"><b>${title}</b>${small ? `<small>${esc(small)}</small>` : ''}</span><span class="choice-target-arrow" aria-hidden="true">›</span></button>`;
     }).join('');
