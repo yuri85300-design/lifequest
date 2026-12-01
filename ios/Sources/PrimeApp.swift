@@ -162,6 +162,18 @@ final class PrimeController: UIViewController, WKNavigationDelegate, WKScriptMes
           const lab = document.querySelector('[data-nav="decklab"]');
           if(!lab) throw Error('deck lab missing');
           lab.click(); await waitFor(()=>document.querySelector('#deckLabRun'));
+          step('deck-replication');
+          const setValue=(id,value)=>{const el=document.querySelector(id);if(!el)throw Error('missing '+id);el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));};
+          const repeat=document.querySelector('#deckLabReplicate');
+          if(!repeat?.checked)throw Error('replication option missing or disabled');
+          setValue('#deckLabVolume','10');setValue('#deckLabDepth','4');setValue('#deckLabGenerations','1');setValue('#deckLabPolicy','fast');
+          document.querySelector('#deckLabCombine').checked=false;
+          document.querySelector('#deckLabEvidence').checked=false;
+          document.querySelector('#deckLabJoint').checked=false;
+          document.querySelector('#deckLabRun').click();
+          await waitFor(()=>document.querySelector('#deckLabStatus')?.textContent?.includes('Analyse terminée'),180000);
+          const reportText=document.querySelector('#deckLabReport')?.textContent||'';
+          if(!reportText.includes('Contre-épreuve indépendante')||!reportText.includes('Seconde série'))throw Error('replication result missing');
           step('campaign-hq');
           const hq = await window.StoryCinema283.ensureHQ();
           if(!hq || !window.StoryCinema283.isHQ()) {

@@ -16,3 +16,6 @@ Le workflow macOS vérifie le runtime publié, compile pour simulateur, teste le
 
 ## Correctif du 1er décembre 2026
 Le premier test compilait mais levait une exception JavaScript. Le probe utilisait LOCAL_FR_ART, variable privée de l'interface : il utilise désormais les IDs publics de CARDS et vérifie l'image réellement décodée, sans modifier le moteur. Chaque étape est identifiée, les exceptions sont explicites, et XCTest échoue immédiatement si le probe signale une erreur. La production de l'IPA reste conditionnée au succès du test.
+
+## Candidat iOS 2.9.12
+Même source du laboratoire que le candidat Android 2.9.12. Le build vérifie d'abord le ZIP 2.9.11 publié, puis compare byte à byte le moteur et le worker de la nouvelle version. Le test WebKit exécute une véritable analyse courte avec la contre-épreuve activée. Ce binaire candidat ne préjuge pas du résultat de la publication Android. Il demeure non signé.

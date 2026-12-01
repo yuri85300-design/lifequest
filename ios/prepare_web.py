@@ -19,6 +19,12 @@ def main():
         with zipfile.ZipFile(args.published) as z:
             assert set(z.namelist()) == {"index.html","ai-worker.js"}
             for name in z.namelist(): assert z.read(name) == (build/name).read_bytes(), name
+        # Validate the installed baseline against the public release; build the new candidate from the same source as Android.
+        candidate = work/"candidate"
+        subprocess.run(["python3", str(ROOT/"native/build_ota_content.py"), "--source", str(ROOT/"native/prime_v2912_runtime.html"), "--version","2.9.12","--version-code","29012","--out",str(candidate)],check=True)
+        for name in ("engine.js","ai-worker.js"):
+            assert (candidate/name).read_bytes() == (build/name).read_bytes(), name
+        build = candidate
         web = work/"Web"; web.mkdir()
         with zipfile.ZipFile(args.apk) as z:
             cards = [n for n in z.namelist() if n.startswith("assets/www/images_vf/") and n.endswith(".webp")]
