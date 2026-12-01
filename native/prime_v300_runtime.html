@@ -2167,6 +2167,12 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
 .prime-quiet-motion .prime-combat-beam,.prime-quiet-motion .prime-combat-impact,.perf-fluid .prime-combat-beam{display:none}
 .prime-quiet-motion .prime-combat-caption{animation:none!important}
 @media(prefers-reduced-motion:reduce){.prime-combat-beam,.prime-combat-impact{display:none}.prime-combat-caption{animation:none!important}}
+.prime-deck-lab select{width:100%;min-height:44px;background:#102433;color:#f0f7fa;border:1px solid #477686;border-radius:6px;padding:8px}
+.prime-deck-lab progress{width:100%;height:12px;accent-color:#69d8dc}
+.prime-deck-lab .acts{display:flex;flex-wrap:wrap;gap:8px}
+.prime-deck-lab .btn{min-height:44px}
+.prime-deck-lab-owned{display:flex;gap:10px;align-items:center;min-height:44px}
+.prime-deck-lab .prime-advisor{margin:12px 0;overflow-wrap:anywhere}
 /* end PRIME visual pass */
 </style></head>
 <body><div id="app"></div>
@@ -7604,6 +7610,134 @@ const Comfort={
 };
 Comfort.apply();
 
+
+/* DECK LAB — isolated, bounded A/B evaluation. No training, economy or save hooks. */
+const DeckLab=(()=>{
+ const rivals=['embracing-power','the-heist','maelstrom','voodoo','netrunners'];
+ const copy=d=>({name:d.name,legends:d.legends.slice(),main:d.main.slice(),...(d.ramLimit?{ramLimit:structuredClone(d.ramLimit)}:{})});
+ const count=(d,id)=>d.main.filter(x=>x===id).length;
+ function candidates(deck,owned=null){
+  if(validateDeck(deck).length)return [];
+  const base=copy(deck),result=[],seen=new Set(),limits=deckRamLimits(base.legends);
+  const pool=Object.values(CARDS).filter(c=>c.type!=='Legend'&&limits[c.color]>0&&(c.ram||0)<=limits[c.color]&&count(base,c.id)<3&&(!owned||Number(owned[c.id])>count(base,c.id)));
+  const add=(out,into,why)=>{
+   if(!out||!into||out===into||!pool.some(c=>c.id===into)||!base.main.includes(out))return;
+   const key=out+'>'+into;if(seen.has(key))return;
+   const deck=copy(base);deck.main[deck.main.indexOf(out)]=into;
+   if(validateDeck(deck).length)return;
+   seen.add(key);result.push({deck,remove:out,add:into,why});
+  };
+  const existing=[...new Set(base.main)].map(id=>CARDS[id]).filter(Boolean);
+  const tasks=[
+   {why:'Accélérer le déploiement : tester une unité moins coûteuse.',take:c=>c.type==='Unit'&&(c.cost??99)<=3,give:c=>(c.cost??0)>=4,rank:(a,b)=>(b.cost??0)-(a.cost??0)},
+   {why:'Renforcer les ressources : tester une carte vendable à la place d’une non vendable.',take:c=>c.sell===true,give:c=>!c.sell,rank:(a,b)=>(b.cost??0)-(a.cost??0)},
+   {why:'Renforcer la défense : tester un bloqueur à la place d’une unité sans BLOCKER.',take:c=>c.type==='Unit'&&c.kw?.includes('BLOCKER'),give:c=>c.type==='Unit'&&!c.kw?.includes('BLOCKER'),rank:(a,b)=>cardRating(a.id)-cardRating(b.id)},
+   {why:'Tester une alternative du même type et de la même couleur, à coût comparable.',take:()=>true,give:()=>true,rank:(a,b)=>cardRating(a.id)-cardRating(b.id),same:true}
+  ];
+  for(const task of tasks){
+   const ranked=pool.filter(task.take).sort((a,b)=>cardRating(b.id)-cardRating(a.id)||a.id.localeCompare(b.id));
+   const outs=existing.filter(task.give).sort(task.rank);
+   let done=false;
+   for(const out of outs){for(const into of ranked){
+    if(task.same&&(out.type!==into.type||out.color!==into.color||Math.abs((out.cost??0)-(into.cost??0))>1))continue;
+    const n=result.length;add(out.id,into.id,task.why);if(result.length>n){done=true;break;}
+   }if(done)break;}
+  }
+  for(const p of DeckCoach.suggestions(base)){if(result.length>=4)break;add(p.remove,p.add,p.why);}
+  return result.slice(0,4);
+ }
+ function scenarios(seeds){
+  return rivals.flatMap((key,r)=>seeds.flatMap(seed=>[0,1].map(seat=>({key,seed:seed+r*2729,seat}))));
+ }
+ async function duel(deck,sc){
+  const enemy=PRESETS[sc.key];
+  if(!enemy||validateDeck(enemy).length)return {status:'error'};
+  try{
+   const g=Game.create(sc.seat?[copy(enemy),copy(deck)]:[copy(deck),copy(enemy)],[FastPolicy,FastPolicy],{seed:sc.seed,hooks:{sim:false}});
+   const result=await g.run(85);
+   if(result?.status==='incomplete')return {status:'incomplete'};
+   if(!(result instanceof GameOver)||g.s.phase!=='over'||![-1,0,1].includes(result.winner)||g.s.winner!==result.winner)return {status:'error'};
+   return {status:'complete',score:result.winner===-1?.5:result.winner===sc.seat?1:0,turn:g.s.turn,gig:g.P(sc.seat).gigs.length,gap:g.P(sc.seat).gigs.length-g.P(1-sc.seat).gigs.length};
+  }catch(_){return {status:'error'};}
+ }
+ function totals(rows){
+  const ok=rows.filter(x=>x.status==='complete'),n=ok.length;
+  return {n,w:ok.filter(x=>x.score===1).length,l:ok.filter(x=>x.score===0).length,d:ok.filter(x=>x.score===.5).length,score:n?ok.reduce((a,x)=>a+x.score,0)/n:null,
+   turns:n?ok.reduce((a,x)=>a+x.turn,0)/n:null,gap:n?ok.reduce((a,x)=>a+x.gap,0)/n:null,incomplete:rows.filter(x=>x.status==='incomplete').length,errors:rows.filter(x=>x.status==='error').length};
+ }
+ function compare(base,variant){
+  const a=[],b=[];let better=0,worse=0,same=0;
+  base.forEach((x,i)=>{const y=variant[i];if(x.status!=='complete'||y?.status!=='complete')return;a.push(x);b.push(y);if(y.score>x.score)better++;else if(y.score<x.score)worse++;else same++;});
+  const first=totals(a),next=totals(b);return {n:a.length,excluded:base.length-a.length,base:first,variant:next,better,worse,same,delta:a.length?(next.score-first.score)*100:null};
+ }
+ async function run(deck,{owned=null,stop=()=>false,progress=()=>{},quick=false}={}){
+  if(validateDeck(deck).length)throw Error('Deck invalide.');
+  const base=copy(deck),options=candidates(base,owned);
+  const screen=scenarios([11809]),hold=scenarios(quick?[94117]:[94117,100873,112129,123787]);
+  const limit=(options.length?screen.length*(1+options.length):0)+hold.length*(options.length?2:1);let done=0;
+  const batch=async(d,ss,label)=>{
+   const rows=[];for(const sc of ss){if(stop())throw Error('Analyse interrompue.');
+    rows.push(await duel(d,sc));progress(++done,limit,label);if(done%2===0)await sleep(0);}
+   return rows;
+  };
+  let screening=[],winner=null;
+  if(options.length){
+   const ref=await batch(base,screen,'Présélection · référence');
+   for(const option of options){const rows=await batch(option.deck,screen,'Présélection · '+option.why);screening.push({...option,comparison:compare(ref,rows)});}
+   screening.sort((a,b)=>(b.comparison.n===screen.length?b.comparison.delta:-Infinity)-(a.comparison.n===screen.length?a.comparison.delta:-Infinity));
+   winner=screening.find(x=>x.comparison.n===screen.length)||null;
+  }
+  const ref=await batch(base,hold,'Validation · deck original');
+  const tested=winner?await batch(winner.deck,hold,'Validation · variante retenue'):null;
+  const byRival=rivals.map(key=>{
+   const indices=hold.map((sc,i)=>sc.key===key?i:-1).filter(i=>i>=0);
+   return {key,name:PRESETS[key]?.name||key,base:totals(indices.map(i=>ref[i])),comparison:tested?compare(indices.map(i=>ref[i]),indices.map(i=>tested[i])):null};
+  });
+  const comparison=tested?compare(ref,tested):null;
+  return {screening,winner,baseline:totals(ref),comparison,byRival,validationSize:hold.length,done,limit};
+ }
+ return {copy,candidates,compare,run};
+})();
+function deckLabScreen(key){
+ flushBuilder();
+ const decks=allDecks(),chosen=decks[key]?key:decks[S.myDeck]?S.myDeck:Object.keys(decks)[0];
+ const deck=DeckLab.copy(decks[chosen]),errors=validateDeck(deck);
+ mount(`<div class="screen">${topbar('Deck Lab · optimisation','decks')}<div class="scroll pad prime-deck-lab">
+ <h3>Tester, comparer, améliorer</h3><p>Le moteur TCG joue des duels IA contre IA sur des copies. Aucun deck, résultat de carrière ou apprentissage NIGHTMARE n’est modifié.</p>
+ <label for="deckLabSelect">Deck à analyser</label><select id="deckLabSelect">${Object.entries(decks).map(([id,d])=>`<option value="${esc(id)}" ${id===chosen?'selected':''}>${esc(d.name)}</option>`).join('')}</select>
+ <p>${deck.main.length} cartes · ${deck.legends.length} Légendes</p>
+ <label class="prime-deck-lab-owned"><input type="checkbox" id="deckLabOwned"> Proposer uniquement des exemplaires de ma collection</label>
+ <p class="sim-hint">Jusqu’à 4 échanges, 5 archétypes adverses, sièges inversés, 10 duels de présélection par variante puis 40 duels de validation par deck sur d’autres graines. Politique rapide, pas une preuve de performance en tournoi.</p>
+ ${errors.length?`<p class="bad">${esc(errors.join(' · '))}</p>`:''}
+ <div class="acts"><button class="btn primary" id="deckLabRun" ${errors.length?'disabled':''}>Lancer l’optimisation</button><button class="btn ghost" id="deckLabStop" disabled>Interrompre</button></div>
+ <progress id="deckLabProgress" max="1" value="0" aria-label="Progression des duels"></progress><p id="deckLabStatus" role="status" aria-live="polite">Prêt.</p>
+ <div id="deckLabReport"></div></div></div>`);
+ const panel=app.querySelector('.prime-deck-lab'),run=panel.querySelector('#deckLabRun'),stop=panel.querySelector('#deckLabStop'),status=panel.querySelector('#deckLabStatus'),report=panel.querySelector('#deckLabReport'),progress=panel.querySelector('progress'),select=panel.querySelector('select'),ownedBox=panel.querySelector('#deckLabOwned');
+ let cancelled=false,busy=false;
+ select.onchange=()=>deckLabScreen(select.value);
+ stop.onclick=()=>{cancelled=true;stop.disabled=true;status.textContent='Interruption demandée…';};
+ const pct=n=>n===null?'—':(n*100).toFixed(1)+' %';
+ const delta=n=>n===null?'—':(n>=0?'+':'')+n.toFixed(1)+' pts';
+ const line=t=>t.w+' V / '+t.l+' D / '+t.d+' N · '+t.incomplete+' incomplètes · '+t.errors+' erreurs';
+ run.onclick=async()=>{
+  if(busy)return;busy=true;cancelled=false;run.disabled=select.disabled=ownedBox.disabled=true;stop.disabled=false;report.replaceChildren();
+  try{
+   const owned=ownedBox.checked?CollectionAdvisor.clean(store.get('collectionV1',{}),CARDS):null;
+   const data=await DeckLab.run(deck,{owned,stop:()=>cancelled||!panel.isConnected,progress:(n,max,label)=>{if(!panel.isConnected)return;progress.max=max;progress.value=n;status.textContent=n+'/'+max+' · '+label;}});
+   if(cancelled||!panel.isConnected)return;
+   const c=data.comparison,w=data.winner,valid=c&&c.n===data.validationSize,positive=valid&&c.delta>0;
+   report.innerHTML=`<section class="prime-advisor"><h4>Deck original · validation</h4><b>Victoires : ${data.baseline.n?pct(data.baseline.w/data.baseline.n):'—'} · score : ${pct(data.baseline.score)}</b><p>${line(data.baseline)}</p><p>Écart moyen de Gigs : ${data.baseline.gap===null?'—':data.baseline.gap.toFixed(1)}</p></section>
+   <section class="prime-advisor"><h4>Échanges présélectionnés</h4>${data.screening.map(x=>`<p>− ${esc(cardName(CARDS[x.remove]))} → + ${esc(cardName(CARDS[x.add]))}<br><small>${esc(x.why)} · ${delta(x.comparison.delta)} · ${x.comparison.n}/10 paires conclues</small></p>`).join('')||'<p>Aucun échange légal dans le périmètre choisi.</p>'}</section>
+   ${w&&c?`<section class="prime-advisor"><h4>${positive?'Piste prometteuse à essayer':'Amélioration non démontrée'}</h4><p>Retirer 1 × <b>${esc(cardName(CARDS[w.remove]))}</b><br>Ajouter 1 × <b>${esc(cardName(CARDS[w.add]))}</b></p><p>${esc(w.why)}</p><b>${pct(c.base.score)} → ${pct(c.variant.score)} · ${delta(c.delta)}</b><p>${c.n}/${data.validationSize} paires conclues · ${c.better} améliorées / ${c.worse} dégradées / ${c.same} identiques</p><p>${valid?'Résultat indicatif sur cet échantillon, pas une garantie.':'Paires exclues : résultat insuffisant pour recommander le changement.'}</p><button class="btn ghost" id="deckLabDraft">Ouvrir cette variante en copie</button></section>`:''}
+   <section class="prime-advisor"><h4>Résultats par adversaire</h4>${data.byRival.map(x=>`<p><b>${esc(x.name)}</b> · ${pct(x.base.score)} · ${line(x.base)}${x.comparison?' · écart apparié '+delta(x.comparison.delta):''}</p>`).join('')}</section>
+   <p class="sim-hint">Score = victoire + ½ nul. Les parties non conclues ne deviennent jamais des victoires. Une variante reste un essai : sauvegardez-la comme nouveau deck puis jouez contre l’adversaire de votre choix.</p>`;
+   panel.querySelector('#deckLabDraft')?.addEventListener('click',()=>{const draft=DeckLab.copy(w.deck);draft.name=deck.name+' · essai Deck Lab';builderScreen(draft);});
+   status.textContent='Analyse terminée · '+data.done+' duels exécutés.';
+  }catch(e){if(panel.isConnected)status.textContent=e.message||'Analyse interrompue.';}
+  finally{busy=false;if(panel.isConnected){run.disabled=select.disabled=ownedBox.disabled=false;stop.disabled=true;}}
+ };
+}
+
 function deckStatsScreen(){
   const D=allDecks(); const chosen=D[S.myDeck]||Object.values(D)[0];
   const byType={Unit:0,Gear:0,Program:0},costs=[0,0,0,0,0,0,0,0],sell= {n:0},colors={Red:0,Yellow:0,Green:0,Blue:0};
@@ -7644,6 +7778,7 @@ function deckStatsScreen(){
     <button type="button" class="btn ghost" id="editCoachDeck">Ouvrir dans l’éditeur</button>
   </section>
   <h4>Vérification de légalité</h4><p>${errors.length?esc(errors.join(' · ')):'✓ Aucune violation détectée par le validateur interne. Non-certification externe.'}</p>
+  <button class="btn primary" data-nav="decklab">Optimiser mon deck · Deck Lab</button>
   <button class="btn prime-sim-run" id="deckBenchmark">Tester 40 duels IA · 5 archétypes</button>
   <p class="sim-hint prime-benchmark-report" id="deckBenchmarkResult">Comparaison contre cinq archétypes avec inversion des sièges. Les parties incomplètes et erreurs sont exclues des résultats.</p>
   <button class="btn ghost" data-nav="decks">Mes decks</button></div></div>`);
@@ -8770,7 +8905,7 @@ app.addEventListener('click', e => {
   const n=e.target.closest('[data-nav]');if(n){e.preventDefault();go(n.dataset.nav);}
 });
 function go(screen, arg) { ({ home: homeScreen, setup: setupScreen, decks: decksScreen, cards: cardsScreen, rules: rulesScreen, builder: builderScreen, collection: collectionScreen, lab: labScreen,
-    journal: timelineScreen, analyse: deckStatsScreen, tutorial: tutorialScreen, academy: academyScreen, puzzles: tacticalPuzzlesScreen, campaign: campaignScreen, story: storyScreen, career: careerScreen, city: cityScreen }[screen] || homeScreen)(arg); }
+    journal: timelineScreen, analyse: deckStatsScreen, decklab: deckLabScreen, tutorial: tutorialScreen, academy: academyScreen, puzzles: tacticalPuzzlesScreen, campaign: campaignScreen, story: storyScreen, career: careerScreen, city: cityScreen }[screen] || homeScreen)(arg); }
 
 function railHTML(myGigs, rvGigs, opts = {}) {
   const cells = [];
@@ -10315,7 +10450,7 @@ function decksScreen() {
     <p class="sim-deck-rule">3 Légendes distinctes · 40–50 cartes · 3 exemplaires maximum · RAM contrôlée.</p>
     <div class="tcg-deck-toolbar">
       <input type="search" class="tcg-deck-search" id="deckSearch" placeholder="Rechercher un deck…" aria-label="Filtrer mes decks">
-      <button class="btn ghost" data-nav="analyse">◈ Analyse</button><button class="btn ghost" data-nav="collection">+ Importer mes cartes</button>
+      <button class="btn ghost" data-nav="analyse">◈ Analyse</button><button class="btn primary" data-nav="decklab">Deck Lab</button><button class="btn ghost" data-nav="collection">+ Importer mes cartes</button>
     </div>
     ${draftsHTML()}
     <div class="sim-deck-cards">${Object.entries(D).map(([k,dk])=>{
@@ -10340,6 +10475,7 @@ function decksScreen() {
         ${errs.length?`<div class="tcg-deck-invalid">⚠ ${esc(errs[0])}</div>`:'<small class="tcg-deck-insight">✓ Deck valide selon le vérificateur interne (non certifié officiellement)</small>'}
         <div class="sim-deck-buttons">
           <button class="btn small ${active?'primary':'ghost'}" data-equip="${esc(k)}">${active?'Actif':'Utiliser'}</button>
+          <button class="btn small ghost" data-deck-lab="${esc(k)}">Tester / optimiser</button>
           <button class="btn small" data-edit="${esc(k)}">${own?'Éditer':'Copier / éditer'}</button>
           ${own?`<button class="btn small danger" data-remove="${esc(k)}">Supprimer</button>`:''}
         </div>
@@ -10371,6 +10507,7 @@ function decksScreen() {
     DeckDrafts.remove(b.dataset.draftDel);decksScreen();
   });
   app.querySelectorAll('[data-equip]').forEach(b=>b.onclick=()=>{S.myDeck=b.dataset.equip;store.set('myDeck',S.myDeck);decksScreen();});
+  app.querySelectorAll('[data-deck-lab]').forEach(b=>b.onclick=()=>deckLabScreen(b.dataset.deckLab));
   app.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.edit,dk=D[k],own=!!S.custom[k];
     builderScreen({key:own?k:null,name:own?dk.name:dk.name+' (copie)',legends:dk.legends.slice(),main:dk.main.slice()});
