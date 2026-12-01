@@ -9326,6 +9326,7 @@ async function startGame(resume=false) {
       try {
         const offloaded=await TacticalWorker.decide('react',g,i,acts,attack);
         if(offloaded) return offloaded;
+        try{const a=await tacticalFallback().react(g,i,attack,acts);const legal=acts.find(x=>JSON.stringify(x)===JSON.stringify(a));if(legal)return legal;}catch(_){}
         return await FastPolicy.react(g,i,attack,acts);
       } finally {g.hooks?.thinking?.(false);}
     }
