@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29013,
-  "version": "2.9.13",
+  "version_code": 29014,
+  "version": "2.9.14",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.13/prime-content-v2.9.13.zip",
-  "sha256": "b048f9e429b2540bd68409a4bb876fb6e0e19c990cbb22a82f53012e12232432",
-  "notes": "Deck Lab : population de trois lignées, croisements légaux et détail des ressources. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.14/prime-content-v2.9.14.zip",
+  "sha256": "a600a3b1683024119d307a005d3b701e97354d7a602ae39128090ebc2b462a39",
+  "notes": "Deck Lab : six familles en confrontation directe, contre-stratégies sur rivaux figés et double validation indépendante. Moteur et sauvegardes conservés."
 }
