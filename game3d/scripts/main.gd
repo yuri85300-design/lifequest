@@ -31,6 +31,9 @@ var shake := 0.0
 var chars := [null, null]
 var editor := DeckEditor3D.new()
 var editing := false
+var campaign := Campaign3D.new()
+var campaigning := false
+var in_story_duel := false
 var custom := {}
 const CAM_EDIT := Vector3(0, 2.6, 8.4)
 var intro_t := 0.0
@@ -39,6 +42,7 @@ const CAM_HOME := Vector3(0, 4.7, 6.6)
 var _click_test := false
 var _editor_test := false
 var _e2e := false
+var _camp_e2e := false
 var _pool_ids: Array = []
 var _preset_deck: Dictionary = {}
 var _click_result := ""
@@ -53,6 +57,7 @@ func _ready() -> void:
 		if a == "--click-test": _click_test = true
 		if a == "--editor-test": _editor_test = true
 		if a == "--custom-e2e": _e2e = true
+		if a == "--campaign-e2e": _camp_e2e = true
 	_build_world()
 	_build_ui()
 	sfx = Sfx.new()
@@ -159,7 +164,10 @@ func _process(d: float) -> void:
 		var damp := clampf(1.0 - age / 1.1, 0.0, 1.0)      # tumble ~1 s, then settle and slowly turn
 		dn.rotation += (spin * damp + Vector3(0, 0.4, 0) * (1.0 - damp)) * d
 		(dn.get_node("val") as Label3D).visible = age > 0.9
-	if editing:
+	if campaigning:
+		cam.position = cam.position.lerp(campaign.cam_pos, clampf(d * 3.0, 0.0, 1.0))
+		cam.look_at(campaign.cam_look, Vector3.UP)
+	elif editing:
 		cam.position = cam.position.lerp(CAM_EDIT, clampf(d * 4.0, 0.0, 1.0))
 		cam.look_at(Vector3(0, 2.5, 0), Vector3.UP)
 	elif intro_t < 1.0:
@@ -181,7 +189,7 @@ func _process(d: float) -> void:
 		cam.h_offset = 0.0
 		cam.v_offset = 0.0
 	_frames += 1
-	if screenshot_path != "" and _frames == shot_frame and not _e2e:
+	if screenshot_path != "" and _frames == shot_frame and not _e2e and not _camp_e2e:
 		get_viewport().get_texture().get_image().save_png(screenshot_path)
 		print("SHOT ", screenshot_path)
 		get_tree().quit()
@@ -193,7 +201,8 @@ func _on_message(m: Dictionary) -> void:
 			bridge.send({"cmd": "decks"})
 		"decks":
 			for k in m["decks"]: deck_names[k] = m["decks"][k]["name"]
-			if _e2e: _run_custom_e2e()
+			if _camp_e2e: _run_campaign_e2e()
+			elif _e2e: _run_custom_e2e()
 			elif _editor_test: _run_editor_test()
 			elif _autoplay or _click_test: _start_duel()
 			else: _show_menu()
@@ -202,12 +211,16 @@ func _on_message(m: Dictionary) -> void:
 		"pool": _pool_ids = m["ids"]
 		"preset": _preset_deck = m["deck"] if m["deck"] != null else {}
 		"progress": editor.on_progress(m)
+		"story": campaign.on_story(m)
+		"story_quiz": campaign.on_quiz(m["quiz"])
+		"story_pair": campaign.on_pair(m["pair"])
 		"analysis": editor.on_analysis(m["analysis"])
 		"improvement": editor.on_improvement(m)
 		"state": _render_state(m["state"])
 		"log": log_label.append_text(String(m["msg"]) + "\n")
 		"ask": _show_ask(m)
 		"over":
+			if in_story_duel: _end_story_duel(m)
 			if _e2e: _e2e_over(m)
 			sfx.play("win" if int(m.get("winner", 1)) == 0 else "lose")
 			var w := int(m.get("winner", 1))
@@ -254,6 +267,11 @@ func _show_menu() -> void:
 			if ids[i] == deck_pick[who]: ob.select(i)
 		ob.item_selected.connect(func(idx): deck_pick[who] = ids[idx])
 		v.add_child(ob)
+	var cp := Button.new()
+	cp.text = "Campagne : Les Cendres du Signal"
+	cp.custom_minimum_size = Vector2(480, 48)
+	cp.pressed.connect(_open_campaign)
+	v.add_child(cp)
 	var ed := Button.new()
 	ed.text = "Éditeur de decks 3D"
 	ed.custom_minimum_size = Vector2(480, 48)
@@ -280,7 +298,8 @@ func _start_duel() -> void:
 	sfx.start_music()
 	log_label.clear()
 	_spawn_characters()
-	var msg := {"cmd": "new", "deck0": deck_pick[0], "deck1": deck_pick[1], "seed": int(Time.get_unix_time_from_system()) % 100000 if not (_autoplay or _click_test) else 11}
+	var autopilot = "expert" if _camp_e2e else null
+	var msg := {"cmd": "new", "level": _pending_level, "autopilot": autopilot, "deck0": deck_pick[0], "deck1": deck_pick[1], "seed": (1 if _camp_e2e else (int(Time.get_unix_time_from_system()) % 100000 if not (_autoplay or _click_test) else 11))}
 	for i in 2:
 		if String(deck_pick[i]).begins_with("custom:"):
 			msg["deck%dobj" % i] = DeckEditor3D.load_all().get(String(deck_pick[i]).substr(7), {})
@@ -459,6 +478,10 @@ func _card_at(pos: Vector2) -> Card3D:
 	return hit["collider"].get_meta("card", null)
 
 func _unhandled_input(e: InputEvent) -> void:
+	if campaigning and not in_story_duel:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			campaign.click_at(e.position, cam)
+		return
 	if e is InputEventMouseMotion:
 		var c := _card_at(e.position)
 		for key in nodes: (nodes[key] as Card3D).hover = (nodes[key] == c)
@@ -748,3 +771,186 @@ func _click_card_in_editor(id: String) -> int:
 func _e2e_over(m: Dictionary) -> void:
 	print("E2E duel finished: winner=%s reason=%s custom_cards=%d" % [str(m.get("winner")), String(m.get("reason", "")), editor.deck["main"].size()])
 	get_tree().quit()
+
+func _open_campaign() -> void:
+	if menu: menu.visible = false
+	for c in nodes.values(): c.queue_free()
+	nodes.clear()
+	board.visible = false
+	campaigning = true
+	if campaign.get_parent() == null:
+		add_child(campaign)
+		campaign.closed.connect(_close_campaign)
+		campaign.duel_requested.connect(_start_story_duel)
+	campaign.open(bridge, cam, cards, sfx)
+
+func _close_campaign() -> void:
+	campaigning = false
+	board.visible = true
+	if menu:
+		menu.queue_free()
+		menu = null
+	_show_menu()
+
+## A chapter duel: the chapter's enemy deck and level, the player's menu deck, real engine, real result.
+func _start_story_duel(chapter: Dictionary) -> void:
+	in_story_duel = true
+	campaign.layer.visible = false
+	campaign._clear_3d()
+	board.visible = true
+	deck_pick[1] = String(chapter["enemy"])
+	_pending_level = String(chapter["level"])
+	_start_duel()
+
+var _pending_level := "normal"
+
+func _end_story_duel(m: Dictionary) -> void:
+	in_story_duel = false
+	await get_tree().create_timer(2.2).timeout
+	for c in nodes.values(): c.queue_free()
+	nodes.clear()
+	for k in dice_nodes.keys(): dice_nodes[k].queue_free()
+	dice_nodes.clear()
+	for ch in chars:
+		if ch: ch.queue_free()
+	chars = [null, null]
+	board.visible = false
+	$CanvasLayerMenu/SidePanel.visible = false
+	campaign.layer.visible = true
+	campaign.duel_finished(int(m.get("winner", 1)), String(m.get("reason", "")))
+
+## --campaign-e2e : play chapter 1 end to end through the UI (real ray-cast clicks on the map and the card wall).
+func _btn(prefix: String) -> Button:
+	for c in campaign.body.get_children():
+		if c is Button and (c as Button).text.begins_with(prefix) and not (c as Button).disabled: return c
+	return null
+
+func _wait_until(cond: Callable, secs := 8.0) -> bool:
+	var t := 0.0
+	while t < secs:
+		if cond.call(): return true
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	return false
+
+func _snap(name: String) -> void:
+	await get_tree().create_timer(0.5).timeout
+	if screenshot_path != "": get_viewport().get_texture().get_image().save_png(screenshot_path.replace(".png", "_%s.png" % name))
+
+func _run_campaign_e2e() -> void:
+	if FileAccess.file_exists(Campaign3D.SAVE_PATH): DirAccess.remove_absolute(ProjectSettings.globalize_path(Campaign3D.SAVE_PATH))
+	_open_campaign()
+	await _wait_until(func(): return not campaign.chapters().is_empty())
+	print("CAMP map: chapters=%d unlocked=%d" % [campaign.chapters().size(), campaign.chapters().filter(func(c): return bool(c["available"])).size()])
+	await get_tree().create_timer(2.5).timeout
+	await _snap("map")
+	# click pylon 1 with the real mouse path
+	await get_tree().create_timer(0.8).timeout
+	var pylon: Node3D = null
+	for n in campaign.map_root.get_children():
+		if n.has_meta("chapter") and int(n.get_meta("chapter")) == 0: pylon = n
+	var sp := cam.unproject_position(pylon.global_position + Vector3(0, 0.5, 0))
+	campaign.click_at(sp, cam)
+	await get_tree().create_timer(1.5).timeout
+	print("CAMP hub opened: chapter_index=", campaign.chapter_index)
+	await get_tree().create_timer(1.5).timeout
+	await _snap("hub")
+	# briefing
+	_btn("▶ Briefing").pressed.emit()
+	for k in 4:
+		await get_tree().create_timer(0.3).timeout
+		var nb := _btn("Suite")
+		if nb == null: nb = _btn("Fermer")
+		if nb == null: break
+		nb.pressed.emit()
+		nb.pressed.emit()
+	await _wait_until(func(): return _btn("♠") != null)
+	# lessons: 10 cards x 3 questions, every click through the ray-cast
+	_btn("♠").pressed.emit()
+	await get_tree().create_timer(2.5).timeout
+	await _snap("lesson")
+	var ids: Array = campaign.chapters()[0]["cards"].duplicate()
+	var answered := 0
+	var wrong_first := false
+	for id in ids:
+		for round_ in 3:
+			var target: Card3D = _wall_card(id)
+			var before_q = campaign._quiz.duplicate()
+			campaign._quiz = {}
+			var hit := campaign._ray(cam.unproject_position(target.global_position), cam)
+			if hit == null or not hit.has_meta("card"): print("CAMP FAIL: card not clickable ", id); get_tree().quit(1); return
+			campaign.click_at(cam.unproject_position(target.global_position), cam)
+			if not await _wait_until(func(): return not campaign._quiz.is_empty()): break
+			var q: Dictionary = campaign._quiz
+			var correct := int(q["correct"])
+			if not wrong_first:      # once, answer wrongly first: it must not progress
+				wrong_first = true
+				var bad: int = (correct + 1) % int(q["options"].size())
+				for b in campaign.body.get_children():
+					if b is Button and (b as Button).text == String(q["options"][bad]):
+						b.pressed.emit(); break
+				await get_tree().create_timer(0.8).timeout
+				print("CAMP wrong answer -> steps=", campaign.pack["state"]["steps"].get(id, 0))
+				_btn("Continuer").pressed.emit()
+				await get_tree().create_timer(0.8).timeout
+				target = _wall_card(id)
+				campaign._quiz = {}
+				campaign.click_at(cam.unproject_position(target.global_position), cam)
+				await _wait_until(func(): return not campaign._quiz.is_empty())
+				q = campaign._quiz
+				correct = int(q["correct"])
+			for b in campaign.body.get_children():
+				if b is Button and (b as Button).text == String(q["options"][correct]):
+					b.pressed.emit(); break
+			await get_tree().create_timer(0.6).timeout
+			answered += 1
+			var cb := _btn("Continuer")
+			if cb: cb.pressed.emit()
+			await get_tree().create_timer(0.5).timeout
+	var st: Dictionary = campaign.pack["state"]
+	var mastered := 0
+	for id in ids: if int(st["steps"].get(id, 0)) >= 2 and bool(st["practices"].get(id, false)): mastered += 1
+	print("CAMP lessons: answered=%d mastered=%d/10" % [answered, mastered])
+	_btn("← Retour au chapitre").pressed.emit()
+	await get_tree().create_timer(0.6).timeout
+	# combo
+	_btn("◻ Atelier").pressed.emit()
+	await _wait_until(func(): return _btn("Le texte") != null)
+	await _snap("combo")
+	_btn("Le texte").pressed.emit()
+	await get_tree().create_timer(0.8).timeout
+	_btn("Continuer").pressed.emit()
+	await get_tree().create_timer(0.6).timeout
+	# decision
+	_btn("◻ Décision").pressed.emit()
+	await get_tree().create_timer(0.6).timeout
+	var opt: String = String(campaign.chapters()[0]["options"][0])
+	for b in campaign.body.get_children():
+		if b is Button and (b as Button).text == opt: b.pressed.emit(); break
+	await get_tree().create_timer(1.0).timeout
+	await _snap("choice")
+	campaign.show_hub(0)
+	await get_tree().create_timer(0.6).timeout
+	var seal := _btn("Terminer le chapitre")
+	print("CAMP seal enabled: ", seal != null)
+	if seal: seal.pressed.emit()
+	await get_tree().create_timer(1.0).timeout
+	await _snap("sealed")
+	var done: bool = campaign.pack["state"]["complete"].has("signal")
+	print("CAMP chapter 1 completed: ", done, " unlocked_ch2=", campaign.chapters()[1]["available"])
+	# real duel against the chapter enemy
+	campaign.show_hub(0)
+	await get_tree().create_timer(0.5).timeout
+	var duel_b := _btn("⚔ Duel")
+	duel_b.pressed.emit()
+	var back := await _wait_until(func(): return not in_story_duel and campaign.layer.visible, 90.0)
+	await get_tree().create_timer(1.0).timeout
+	print("CAMP duel returned=%s duel_recorded=%s" % [str(back), str(campaign.pack["state"]["duels"].has("signal"))])
+	var save_ok := FileAccess.file_exists(Campaign3D.SAVE_PATH)
+	print("CAMP saved: ", save_ok)
+	get_tree().quit()
+
+func _wall_card(id: String) -> Card3D:
+	for c in campaign.wall_root.get_children():
+		if not c.is_queued_for_deletion() and (c as Card3D).card_id == id: return c
+	return null

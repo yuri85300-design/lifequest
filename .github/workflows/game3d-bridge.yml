@@ -17,3 +17,5 @@ jobs:
         run: node game3d/bridge/test_custom_deck.cjs
       - name: Diagnostic et amelioration de deck
         run: node game3d/bridge/test_analysis.cjs
+      - name: Campagne complete (15 chapitres, 450 quiz, duel reel)
+        run: node game3d/bridge/test_campaign.cjs

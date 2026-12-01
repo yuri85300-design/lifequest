@@ -47,7 +47,16 @@ Dans l'éditeur : **🔍 Analyser** et **⚙ Améliorer** (calcul fait par le mo
 - Mesuré : un deck volontairement injouable (40 cartes les plus chères) passe de 0 % à 32 % (160 parties neuves, z = 8,7) ; sur des decks déjà bons du jeu, l'outil dit honnêtement que l'amélioration n'est **pas prouvée**.
 - Tests : `node bridge/test_analysis.cjs`, `node bridge/test_custom_deck.cjs` (le deck envoyé est bien celui joué) et le test bout en bout `godot --path . -- --custom-e2e` : construit un deck avec de vrais clics → analyse → amélioration → application → enregistrement → choix dans le menu → duel complet.
 
+## Campagne 3D « Les Cendres du Signal » (itération 6)
+- **Mêmes données et mêmes règles de progression que le jeu mobile** : le module d'histoire (15 chapitres, 5 actes, quiz, épilogues) est lu dans le runtime publié par `bridge/story_bridge.cjs`. Rien n'est recopié, donc rien ne peut diverger.
+- **Carte 3D** : 15 pylônes le long d'une route ; les chapitres se débloquent dans l'ordre, les terminés passent au vert.
+- **Chapitre** : briefing avec dialogue qui s'écrit (deux duellistes Blender sur scène, le partenaire — Mara, Iris, Kite, Voss — fait des gestes), **leçons des 10 cartes** sur un mur 3D (2 quiz de lecture + 1 décision tactique par carte, or = maîtrisée), **atelier de combo**, **décision narrative** avec sa conséquence, **duel réel** contre l'adversaire du chapitre à son niveau, puis scellé du chapitre.
+- **Honnêteté du moteur** : une mauvaise réponse ne fait pas progresser (vérifiée côté pont, jamais côté client), un chapitre ne se scelle pas sans ses prérequis, un duel **perdu n'est jamais enregistré**, un duel gagné l'est ; l'épilogue suit le dernier choix ; journal des décisions.
+- Sauvegarde : `user://campaign.json`.
+- Tests : `node bridge/test_campaign.cjs` (15 chapitres, 450 quiz, refus des réponses fausses/scellés prématurés/défaites, épilogue, vrai duel gagné) et `godot --path . -- --campaign-e2e` (chapitre 1 entièrement joué par de vrais clics : carte → 30 quiz → combo → décision → scellé → duel gagné → retour à la campagne).
+- Les illustrations HQ de la campagne mobile ne sont pas reprises (art privé) : ici décors et personnages 3D originaux.
+
 ## Pas encore fait (prochaines étapes)
 - Animations de combat plus riches, lancer de dés animé, éditeur de deck et campagne en 3D.
 - Export Android : le pont Node n'existe pas sur mobile ; il faudra embarquer le moteur (QuickJS) ou le porter.
-- Vraie musique, version mobile (Android), campagne en 3D.
+- Vraie musique, version mobile (Android), cinématiques entre chapitres, chapitres 2 à 15 jouables à la main (seul le chapitre 1 est joué par clics ; les 15 le sont par le pont).

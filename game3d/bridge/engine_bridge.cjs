@@ -7,6 +7,7 @@
  *                     {"cmd":"answer","id":N,"value":...}           (reply to an "ask")
  *                     {"cmd":"validate","deck":{legends:[],main:[]}}  -> {"ev":"valid","errors":[...]}
  *                     {"cmd":"analyze","deck":{...}} -> progress.. {"ev":"analysis"}   {"cmd":"improve","deck":{...}} -> {"ev":"improvement"}
+ *                     {"cmd":"story","op":"init|advance|practice|choose|combo|seal|duel","state":{..},...} -> {"ev":"story",...}; story_quiz, story_pair
  *                     {"cmd":"cards"}                                (card catalogue)
  *  bridge -> client : {"ev":"ready"} {"ev":"cards","cards":{...}}
  *                     {"ev":"state","state":{...}}                    (after every ui event / before every ask)
@@ -18,9 +19,10 @@ const fs=require('fs'),vm=require('vm'),path=require('path'),readline=require('r
 const ctx={console:{log(){},error:console.error},performance,Date,Math,setTimeout,clearTimeout,structuredClone};
 ctx.window=ctx;ctx.globalThis=ctx;vm.createContext(ctx);
 const ENGINE=process.env.PRIME_ENGINE_PATH||path.join(__dirname,'..','..','native','engine.js');
-vm.runInContext(fs.readFileSync(ENGINE,'utf8')+'\nglobalThis.__A={Game,GameOver,CARDS,FastPolicy,presetDecks,validateDeck,NightmareForge:globalThis.NightmareForge,DeckPlanAI:globalThis.DeckPlanAI};',ctx);
+vm.runInContext(fs.readFileSync(ENGINE,'utf8')+'\nglobalThis.__A={Game,GameOver,CARDS,FastPolicy,presetDecks,validateDeck,NightmareForge:globalThis.NightmareForge,DeckPlanAI:globalThis.DeckPlanAI,makeAI:globalThis.makeAI};',ctx);
 const {Game,GameOver,CARDS,FastPolicy,presetDecks,validateDeck}=ctx.__A;
 const analyzer=require('./deck_analysis.cjs')(ctx.__A);
+const story=require('./story_bridge.cjs')(ctx.__A);
 const send=o=>process.stdout.write(JSON.stringify(o)+'\n');
 let game=null,askId=0;const pending=new Map();const HUMAN=0;
 
@@ -63,7 +65,9 @@ const human={
 async function startGame(msg){
   const P=presetDecks(msg.seed||7);const d0=msg.deck0obj||P[msg.deck0]||P[Object.keys(P)[0]],d1=msg.deck1obj||P[msg.deck1]||P[Object.keys(P)[1]];
   const errs=[validateDeck(d0),validateDeck(d1)].flat();if(errs.length)return send({ev:'error',msg:'Deck illégal : '+errs[0]});
-  game=Game.create([d0,d1],[human,FastPolicy],{seed:msg.seed||7,names:['Vous','IA'],hooks:{
+  const aiSeat=ctx.__A.makeAI?ctx.__A.makeAI(msg.level||'normal'):FastPolicy;
+  const humanSeat=msg.autopilot&&ctx.__A.makeAI?ctx.__A.makeAI(msg.autopilot===true?'expert':msg.autopilot):human;
+  game=Game.create([d0,d1],[humanSeat,aiSeat],{seed:msg.seed||7,names:['Vous','IA'],hooks:{
     log(m){send({ev:'log',msg:String(m)});},
     async ui(evt,data){send({ev:'state',state:snapshot(game)});const src=data?.inst||data?.c||data?.u||data?.b||null,tg=data?.t||(data?.target&&data.target.kind==='unit'?game.byUid(data.target.uid):null)||null;
       send({ev:'fx',name:evt,data:{p:data?.p,uid:src?.uid||null,id:src?.id||null,tuid:tg?.uid||null,targetKind:data?.target?.kind||null,
@@ -81,6 +85,9 @@ rl.on('line',line=>{let m;try{m=JSON.parse(line);}catch{return send({ev:'error',
   else if(m.cmd==='improve'){(async()=>{const a=await analyzer.analyze(m.deck,{progress:p=>send({ev:'progress',...p})});const r=await analyzer.improve(m.deck,a,{progress:p=>send({ev:'progress',...p})});send({ev:'improvement',analysis:a,improvement:r});})().catch(e=>send({ev:'error',msg:String(e.stack||e).slice(0,400)}));}
   else if(m.cmd==='pool'){const F=ctx.__A.NightmareForge;send({ev:'pool',ids:F.cardPool(m.legends||[])});}
   else if(m.cmd==='preset'){const P=presetDecks(7);const d=P[m.key];send({ev:'preset',key:m.key,deck:d?{legends:d.legends,main:d.main,name:d.name}:null});}
+  else if(m.cmd==='story'){try{send({ev:'story',...story.op(m)});}catch(e){send({ev:'error',msg:String(e.stack||e).slice(0,300)});}}
+  else if(m.cmd==='story_quiz'){try{send({ev:'story_quiz',quiz:story.quiz(m)});}catch(e){send({ev:'error',msg:String(e.stack||e).slice(0,300)});}}
+  else if(m.cmd==='story_pair'){try{send({ev:'story_pair',pair:story.pair(m)});}catch(e){send({ev:'error',msg:String(e.stack||e).slice(0,300)});}}
   else if(m.cmd==='decks'){const P=presetDecks(7);send({ev:'decks',decks:Object.fromEntries(Object.entries(P).map(([k,d])=>[k,{name:d.name}]))});}
 });
 send({ev:'ready'});
