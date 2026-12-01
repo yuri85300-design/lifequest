@@ -16,6 +16,16 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
   config:()=>NightCityRPG.contracts.map(c=>({...c,valid:!!PRESETS[c.enemy]&&!validateDeck(PRESETS[c.enemy]).length,cardValid:!!CARDS[c.card]})),
   active:()=>S.game?.s?.rpgContract||null,
   ambience:()=>CityAmbience.active(),
+  deckLabProbe:async()=>{
+   const base=PRESETS['the-heist'],before=JSON.stringify(base);
+   const options=DeckLab.candidates(base),owned=DeckLab.candidates(base,{});
+   let interrupted=false;
+   try{await DeckLab.run(base,{stop:()=>true,quick:true});}catch(e){interrupted=e.message.includes('interrompue');}
+   const comparison=DeckLab.compare([{status:'complete',score:0,turn:5,gap:-2},{status:'incomplete'}],[{status:'complete',score:1,turn:5,gap:2},{status:'complete',score:1,turn:3,gap:5}]);
+   return {count:options.length,legal:options.every(x=>!validateDeck(x.deck).length&&x.deck.main.length===base.main.length&&JSON.stringify(x.deck.legends)===JSON.stringify(base.legends)&&x.deck.main.filter((id,i)=>id!==base.main[i]).length===1),ownedEmpty:owned.length===0,unchanged:before===JSON.stringify(base),interrupted,comparison};
+  },
+  deckLabSnapshot:()=>JSON.stringify({active:S.myDeck,custom:S.custom,brain:S.brain,career:CareerStats.read(),decks:allDecks(),archive:GameArchive.read()}),
+  openDeckLab:()=>deckLabScreen('the-heist'),
   combatDirectorProbe:async()=>{
    const saved={game:S.game,audio:S.audio,speed:S.speed},screen=document.createElement('div');
    screen.className='screen';screen.innerHTML='<div class="board"><button data-unit="101" style="position:absolute;left:25%;top:20%;width:44px;height:44px">A</button><button data-unit="102" style="position:absolute;left:65%;top:65%;width:44px;height:44px">B</button><div id="rail" style="position:absolute;left:20%;top:45%;width:60%;height:24px"></div></div>';
@@ -271,6 +281,23 @@ const raw='https://raw.githubusercontent.com/yuri85300-design/lifequest/main/upd
    assert.deepEqual(await state(),beforeCombat);
   }
   await page.emulateMedia({reducedMotion:'reduce'});
+  // Deck Lab: exercise production screen and full holdout on the real TCG engine.
+  const deckLabBefore=await page.evaluate(()=>window.__primeRpgAudit.deckLabSnapshot());
+  const deckLabProbe=await page.evaluate(()=>window.__primeRpgAudit.deckLabProbe());
+  assert(deckLabProbe.count>=1&&deckLabProbe.count<=4&&deckLabProbe.legal&&deckLabProbe.ownedEmpty&&deckLabProbe.unchanged&&deckLabProbe.interrupted);
+  assert.equal(deckLabProbe.comparison.n,1);assert.equal(deckLabProbe.comparison.excluded,1);assert.equal(deckLabProbe.comparison.delta,100);
+  await page.evaluate(()=>window.__primeRpgAudit.openDeckLab());
+  await page.locator('#deckLabRun').click();
+  await page.locator('#deckLabStatus').filter({hasText:'Analyse terminée'}).waitFor({timeout:120000});
+  const deckLabReport=await page.locator('#deckLabReport').innerText();
+  assert.match(deckLabReport,/Deck original · validation/);
+  assert.match(deckLabReport,/Résultats par adversaire/);
+  assert.match(deckLabReport,/40 paires conclues/);
+  assert.equal(await page.evaluate(()=>window.__primeRpgAudit.deckLabSnapshot()),deckLabBefore,'Deck Lab must not mutate decks, brain, career or active selection');
+  assert.deepEqual(await state(),beforeCombat);
+  console.log(JSON.stringify({check:'deck-lab-full-holdout',probe:deckLabProbe,report:deckLabReport,isolated:true}));
+  await page.locator('.topbar [data-nav="decks"]').click();
+  await page.locator('.topbar [data-nav="home"]').click();
   const initial=await state();assert.equal(initial.totals.balance,0);assert.equal(initial.totals.xp,0);
   const config=await page.evaluate(()=>window.__primeRpgAudit.config());
   assert.equal(config.length,6);assert(config.every(c=>c.valid&&c.cardValid));
