@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29005,
-  "version": "2.9.5",
+  "version_code": 29006,
+  "version": "2.9.6",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.5/prime-content-v2.9.5.zip",
-  "sha256": "87b8661e32b0990949eccff542658e8ca1006ac165b94b85ce61b4cfaa032cbf",
-  "notes": "Deck Lab : combinaisons de deux échanges, séries reproductibles et validation prudente. IA de secours conservant le champion. Règles et sauvegardes conservées."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.6/prime-content-v2.9.6.zip",
+  "sha256": "f73cfd6a0361dcbdcedd4c6762e3881c8038dbe6fce0bea61fb728313f1c0f2d",
+  "notes": "Deck Lab : jusqu’à trois générations et 19 variantes, quatre échanges cumulés, validation indépendante et secours adaptatif défensif. Règles et sauvegardes conservées."
 }
