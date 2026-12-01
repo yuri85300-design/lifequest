@@ -7027,6 +7027,7 @@ const DeckLab=(()=>{
  }
  function profileBrain(name,brain,g,i){
   const chosen=sanitizeStyle(name),active=chosen==='counter'?counterProfile(g,i):chosen;
+  if(active==='experimental'){const c=CompetitiveEvolution.read();return {weights:c?.weights||brain.weights,plans:c?.plans||brain.plans,active};}
   if(active==='adaptive')return {weights:brain.weights,plans:brain.plans,active};
   // Counter mode blends the champion with a public-state specialist; fixed styles remain distinct.
   const weights=chosen==='counter'&&Array.isArray(brain.weights)&&brain.weights.length===8?
@@ -8720,8 +8721,8 @@ function bindCompetitivePanel(){
  exportBtn.onclick=()=>{const r=CompetitiveEvolution.last();if(r)downloadPrimeJson('7gigs-ligue-evolutive.json',r);};
  tryBtn.onclick=()=>{if(!CompetitiveEvolution.read())return;S.soloStyle='experimental';S.level='normal';store.set('soloStyleV1',S.soloStyle);store.set('level',S.level);setupScreen();};
  run.onclick=async()=>{
-  if(busy||S.training||S.game&&S.game.s.phase!=='over'){status.textContent='Terminez le duel ou l’entraînement actuel.';return;}
-  busy=true;cancelled=false;S.training=true;run.disabled=mode.disabled=seed.disabled=true;stop.disabled=false;
+  if(busy||S.training||S.competitiveRunning||JournalEvolution.running||NightmareAuto.running||!app.querySelector('#forgeStop')?.disabled||S.game&&S.game.s.phase!=='over'){status.textContent='Terminez le duel ou l’entraînement actuel.';return;}
+  busy=true;cancelled=false;S.training=true;S.competitiveRunning=true;run.disabled=mode.disabled=seed.disabled=true;stop.disabled=false;
   const cfg={quick:{generations:2,training:10,validation:100},standard:{generations:3,training:20,validation:300},deep:{generations:4,training:30,validation:600}}[mode.value];
   try{
    CompetitiveEvolution.reserveSeed(Number(seed.value));
@@ -8730,7 +8731,7 @@ function bindCompetitivePanel(){
    const saved=CompetitiveEvolution.save(result);render(result);progress.max=Math.max(1,result.done);progress.value=result.done;
    status.textContent=!saved.stored?'Stockage indisponible : rapport non conservé.':result.validation?.accepted?(saved.promoted?'Champion expérimental conservé.':'Challenger éligible mais sauvegarde impossible.'):'Champion précédent conservé.';
   }catch(e){if(panel.isConnected)status.textContent=e.message||'Évolution interrompue.';}
-  finally{S.training=false;busy=false;if(panel.isConnected){run.disabled=mode.disabled=seed.disabled=false;stop.disabled=true;}}
+  finally{S.training=false;S.competitiveRunning=false;busy=false;if(panel.isConnected){run.disabled=mode.disabled=seed.disabled=false;stop.disabled=true;}}
  };
 }
 
@@ -8863,7 +8864,7 @@ function labScreen(){
   const progress=label=>p=>{if(!fStat.isConnected)return;fStat.textContent=p.phase==='screen'?`${label} : essai des decks connus ${p.done}/${p.total}`:
     p.phase==='validation'?`${label} : validation sur des duels jamais vus…`:`${label} : génération ${p.gen}/${p.generations} · ${p.accepted||0} amélioration(s) retenue(s)`;};
   const runForge=async steps=>{
-    if(forging||running||JournalEvolution.running||NightmareAuto.running){toast('NIGHTMARE travaille déjà.');return;}
+    if(S.competitiveRunning||forging||running||JournalEvolution.running||NightmareAuto.running){toast('NIGHTMARE travaille déjà.');return;}
     forging=true;S.forgeCancel=false;fBtns.forEach(b=>b.disabled=true);fStop.disabled=false;const log=[];
     try{for(const step of steps){if(S.forgeCancel)break;log.push(await step());if(fStat.isConnected)fStat.textContent=log.join(' ');}
       if(S.forgeCancel)log.push('Interrompu.');
@@ -8940,7 +8941,7 @@ function labScreen(){
   stop.onclick=()=>{if(running){S.cancelTraining=true;stat.textContent='Interruption demandée après la partie en cours…';}};
   train.onclick=async()=>{
     if(!NIGHTMARE_TRAINING_CERTIFIED && !NIGHTMARE_TRAINING_EXPERIMENTAL){stat.textContent='Entraînement suspendu : validation des 150 effets officiels incomplète.';return;}
-    if(running||JournalEvolution.running)return;
+    if(S.competitiveRunning||running||JournalEvolution.running)return;
     running=true;S.training=true;S.cancelTraining=false;train.disabled=true;stop.disabled=false;adopt.hidden=true;if(restore)restore.disabled=true;
     try{
       const runSeed=(()=>{try{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0];}catch(_){return (Date.now()^Math.floor(Math.random()*4294967296))>>>0;}})();
