@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29008,
-  "version": "2.9.8",
+  "version_code": 29009,
+  "version": "2.9.9",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.8/prime-content-v2.9.8.zip",
-  "sha256": "0223eb09e30d51e88ba230a7de2b9d5fdb427fb34d7122c449d69034109af64d",
-  "notes": "Six styles de combat solo, contre-stratégie sur plateau public et ligue de test dynamique. Règles et sauvegardes conservées."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.9/prime-content-v2.9.9.zip",
+  "sha256": "63e062d4a1bd606e550978068089fd7635799aef95a2ab0d5b18745806afb42b",
+  "notes": "Ligue évolutive compétitive : mutations tactiques, cinq styles, validation indépendante et champion expérimental isolé. Moteur et sauvegardes conservés."
 }
