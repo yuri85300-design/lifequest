@@ -3,6 +3,7 @@ extends Node3D
 class_name DeckEditor3D
 
 signal closed
+signal report_ready
 const PER_PAGE := 18
 const COLS := 6
 const SAVE_PATH := "user://decks.json"
@@ -27,6 +28,13 @@ var valid_label: Label
 var name_edit: LineEdit
 var active := false
 var sfx: Sfx
+var weak_ids: Array = []
+var report_panel: PanelContainer
+var report_text: RichTextLabel
+var report_actions: HBoxContainer
+var progress_label: Label
+var last_improvement: Dictionary = {}
+var busy := false
 
 func open(b: EngineBridge, c: Camera3D, catalogue: Dictionary, s: Sfx) -> void:
 	bridge = b
@@ -136,6 +144,20 @@ func _build_ui() -> void:
 	back.text = "Retour"
 	back.pressed.connect(close)
 	row.add_child(back)
+	var row2 := HBoxContainer.new()
+	v.add_child(row2)
+	var an := Button.new()
+	an.text = "🔍 Analyser"
+	an.pressed.connect(func(): _start("analyze"))
+	row2.add_child(an)
+	var im := Button.new()
+	im.text = "⚙ Améliorer"
+	im.pressed.connect(func(): _start("improve"))
+	row2.add_child(im)
+	progress_label = Label.new()
+	progress_label.custom_minimum_size = Vector2(320, 24)
+	v.add_child(progress_label)
+	_build_report()
 
 func _apply_filters() -> void:
 	ids = []
@@ -185,6 +207,7 @@ func _show_page() -> void:
 		lab.position = Vector3(0.0, 0.02, -0.5)
 		c.add_child(lab)
 	_update_counts()
+	_mark_weak()
 
 func _copies(id: String) -> int:
 	var n := 0
@@ -233,7 +256,7 @@ func _refresh_deck() -> void:
 		seen[id] = true
 	for id in order:
 		var b := Button.new()
-		b.text = "%s ×%d   [%s]" % [cards[id]["name"], counts[id], str(cards[id].get("cost") if cards[id].get("cost") != null else "—")]
+		b.text = "%s%s ×%d   [%s]" % ["⚠ " if weak_ids.has(id) else "", cards[id]["name"], counts[id], str(cards[id].get("cost") if cards[id].get("cost") != null else "—")]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(func(): remove_card(id))
 		list_box.add_child(b)
@@ -283,3 +306,146 @@ func _unhandled_input(e: InputEvent) -> void:
 			if c == null: return
 			if e.button_index == MOUSE_BUTTON_LEFT: add_card(c.card_id)
 			elif e.button_index == MOUSE_BUTTON_RIGHT: remove_card(c.card_id)
+
+# ------------------------------------------------------------------ diagnosis / improvement --
+func _build_report() -> void:
+	report_panel = PanelContainer.new()
+	report_panel.position = Vector2(150, 90)
+	report_panel.size = Vector2(740, 560)
+	report_panel.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.04, 0.08, 0.96)
+	sb.border_color = Color(0.1, 0.9, 1.0, 0.9)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(14)
+	report_panel.add_theme_stylebox_override("panel", sb)
+	layer.add_child(report_panel)
+	var v := VBoxContainer.new()
+	report_panel.add_child(v)
+	report_text = RichTextLabel.new()
+	report_text.bbcode_enabled = true
+	report_text.custom_minimum_size = Vector2(710, 470)
+	report_text.scroll_active = true
+	v.add_child(report_text)
+	report_actions = HBoxContainer.new()
+	v.add_child(report_actions)
+
+func _start(cmd: String) -> void:
+	if busy: return
+	busy = true
+	report_panel.visible = false
+	progress_label.text = "Simulation en cours…"
+	bridge.send({"cmd": cmd, "deck": deck})
+
+func on_progress(m: Dictionary) -> void:
+	if progress_label: progress_label.text = "%s… %d %%" % [String(m.get("phase", "")).capitalize(), int(m.get("pct", 0))]
+
+func _bar(v: float, width := 20) -> String:
+	var n := int(round(clampf(v, 0.0, 1.0) * width))
+	return "█".repeat(n) + "░".repeat(width - n)
+
+func _analysis_bbcode(a: Dictionary) -> String:
+	var t := "[font_size=24][b]Diagnostic de « %s »[/b][/font_size]\n\n" % deck_name
+	if not bool(a.get("legal", false)):
+		t += "[color=#ff8866]Deck illégal : corrigez-le avant l'analyse.[/color]\n"
+		for e in a.get("errors", []): t += "✘ %s\n" % e
+		return t
+	var st: Dictionary = a["structure"]
+	var rate := float(a["overall"]["rate"])
+	var rc := "#55ff88" if rate >= 0.55 else ("#ffd24a" if rate >= 0.45 else "#ff7755")
+	t += "[b]Résultat simulé[/b] : [color=%s]%d %%[/color] de victoires contre les 10 decks du jeu (%d parties, les deux côtés)\n\n" % [rc, int(round(rate * 100)), int(a["overall"]["n"])]
+	t += "[b]Faiblesses détectées[/b]\n"
+	for w in a["weaknesses"]: t += "• %s\n" % w
+	t += "\n[b]Courbe de coût[/b] (cartes par coût, 8 = 8 et +)\n"
+	var curve: Array = st["curve"]
+	var mx := 1.0
+	for c in curve: mx = maxf(mx, float(c))
+	for i in curve.size(): t += "%d  %s %d\n" % [i, _bar(float(curve[i]) / mx, 16), int(curve[i])]
+	t += "\n[b]Composition[/b] : "
+	for k in st["byType"]: t += "%s %d · " % [k, int(st["byType"][k])]
+	t += "coût moyen %s\n" % str(st["avgCost"])
+	var op: Dictionary = st["opening"]
+	t += "[b]Main de départ (6 cartes)[/b] : %d %% d'avoir une carte à coût 0-2, %d %% d'en avoir deux, %d %% de n'en avoir aucune\n\n" % [int(op["atLeastOneEarly"] * 100), int(op["atLeastTwoEarly"] * 100), int(op["noEarly"] * 100)]
+	t += "[b]Face à chaque deck[/b]\n"
+	var ms: Array = a["matchups"].duplicate()
+	ms.sort_custom(func(x, y): return float(x["rate"]) < float(y["rate"]))
+	for m in ms:
+		var r := float(m["rate"])
+		t += "%s %3d %%  %s\n" % [_bar(r, 12), int(round(r * 100)), String(m["name"])]
+	if not a["weakCards"].is_empty():
+		t += "\n[b]Cartes les plus faibles[/b] (⚠ rouge sur le mur)\n"
+		for c in a["weakCards"]: t += "⚠ %s ×%d — %s\n" % [c["name"], int(c["copies"]), "; ".join(PackedStringArray(c["why"]))]
+	return t
+
+func on_analysis(a: Dictionary) -> void:
+	busy = false
+	progress_label.text = "Analyse terminée."
+	weak_ids = []
+	for c in a.get("weakCards", []): weak_ids.append(String(c["id"]))
+	report_text.text = ""
+	report_text.append_text(_analysis_bbcode(a))
+	_set_actions([["Fermer", func(): report_panel.visible = false]])
+	report_panel.visible = true
+	_refresh_deck()
+	_mark_weak()
+	report_ready.emit()
+
+func on_improvement(m: Dictionary) -> void:
+	busy = false
+	progress_label.text = "Amélioration terminée."
+	var a: Dictionary = m["analysis"]
+	var r: Dictionary = m["improvement"]
+	last_improvement = r
+	weak_ids = []
+	for c in a.get("weakCards", []): weak_ids.append(String(c["id"]))
+	var t := "[font_size=22][b]Proposition d'amélioration[/b][/font_size]\n"
+	var swaps: Array = r.get("swaps", [])
+	if swaps.is_empty():
+		t += "%s\n" % r.get("reason", "Aucun échange utile.")
+	else:
+		for s in swaps:
+			t += "↻ [color=#ff9977]%s[/color] → [color=#77ffaa]%s[/color]  (%s)\n" % [s["outName"], s["inName"], s["reason"]]
+		var v: Dictionary = r.get("validation", {})
+		if not v.is_empty():
+			var good := bool(r.get("improved", false))
+			t += "\n[b]Contrôle sur des parties jamais vues[/b] : %d %% → [color=%s]%d %%[/color]  (%d parties, z = %s)\n" % [int(round(float(v["before"]) * 100)), "#55ff88" if good else "#ffaa44", int(round(float(v["after"]) * 100)), int(v["n"]), str(v["z"])]
+			t += "Verdict : [b]%s[/b]. " % v["verdict"]
+			t += ("Les échanges améliorent vraiment le deck." if good else "L'amélioration n'est pas prouvée : gardez votre version, ou testez à la main.") + "\n"
+	t += "\n[color=#6688aa]────────────  détail du diagnostic  ────────────[/color]\n\n" + _analysis_bbcode(a)
+	report_text.text = ""
+	report_text.append_text(t)
+	report_text.scroll_to_line(0)
+	var acts: Array = []
+	if not swaps.is_empty():
+		var good2 := bool(r.get("improved", false))
+		acts.append(["Appliquer les échanges" if good2 else "Appliquer quand même", func(): _apply_improvement()])
+	acts.append(["Fermer", func(): report_panel.visible = false])
+	_set_actions(acts)
+	report_panel.visible = true
+	_refresh_deck()
+	_mark_weak()
+	report_ready.emit()
+
+func _set_actions(list: Array) -> void:
+	for c in report_actions.get_children(): c.queue_free()
+	for it in list:
+		var b := Button.new()
+		b.text = it[0]
+		b.pressed.connect(it[1])
+		report_actions.add_child(b)
+
+func _apply_improvement() -> void:
+	var d: Dictionary = last_improvement.get("deck", {})
+	if d.is_empty(): return
+	deck = {"legends": d["legends"].duplicate(), "main": d["main"].duplicate()}
+	weak_ids = []
+	sfx.play("gig")
+	report_panel.visible = false
+	progress_label.text = "Échanges appliqués : %d. Pensez à enregistrer." % last_improvement.get("swaps", []).size()
+	_refresh_deck()
+
+## Weak cards get a red glow on the wall (current page).
+func _mark_weak() -> void:
+	for c in wall.get_children():
+		var cc := c as Card3D
+		cc.set_glow(Color(1.0, 0.2, 0.15), weak_ids.has(cc.card_id))

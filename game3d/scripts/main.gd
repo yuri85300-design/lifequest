@@ -38,6 +38,9 @@ var idle_t := 0.0
 const CAM_HOME := Vector3(0, 4.7, 6.6)
 var _click_test := false
 var _editor_test := false
+var _e2e := false
+var _pool_ids: Array = []
+var _preset_deck: Dictionary = {}
 var _click_result := ""
 const DICE := preload("res://assets/dice.glb")
 
@@ -49,6 +52,7 @@ func _ready() -> void:
 		if a == "--autoplay": _autoplay = true
 		if a == "--click-test": _click_test = true
 		if a == "--editor-test": _editor_test = true
+		if a == "--custom-e2e": _e2e = true
 	_build_world()
 	_build_ui()
 	sfx = Sfx.new()
@@ -177,7 +181,7 @@ func _process(d: float) -> void:
 		cam.h_offset = 0.0
 		cam.v_offset = 0.0
 	_frames += 1
-	if screenshot_path != "" and _frames == shot_frame:
+	if screenshot_path != "" and _frames == shot_frame and not _e2e:
 		get_viewport().get_texture().get_image().save_png(screenshot_path)
 		print("SHOT ", screenshot_path)
 		get_tree().quit()
@@ -189,15 +193,22 @@ func _on_message(m: Dictionary) -> void:
 			bridge.send({"cmd": "decks"})
 		"decks":
 			for k in m["decks"]: deck_names[k] = m["decks"][k]["name"]
-			if _editor_test: _run_editor_test()
+			if _e2e: _run_custom_e2e()
+			elif _editor_test: _run_editor_test()
 			elif _autoplay or _click_test: _start_duel()
 			else: _show_menu()
 		"fx": _on_fx(m)
 		"valid": editor.on_valid(m.get("errors", []))
+		"pool": _pool_ids = m["ids"]
+		"preset": _preset_deck = m["deck"] if m["deck"] != null else {}
+		"progress": editor.on_progress(m)
+		"analysis": editor.on_analysis(m["analysis"])
+		"improvement": editor.on_improvement(m)
 		"state": _render_state(m["state"])
 		"log": log_label.append_text(String(m["msg"]) + "\n")
 		"ask": _show_ask(m)
 		"over":
+			if _e2e: _e2e_over(m)
 			sfx.play("win" if int(m.get("winner", 1)) == 0 else "lose")
 			var w := int(m.get("winner", 1))
 			if chars[w]: chars[w].victory()
@@ -648,4 +659,92 @@ func _run_editor_test() -> void:
 	if screenshot_path != "":
 		get_viewport().get_texture().get_image().save_png(screenshot_path)
 		print("SHOT ", screenshot_path)
+	get_tree().quit()
+
+## --custom-e2e : build a deck with real clicks -> diagnose -> improve -> apply -> save -> pick in menu -> play a whole duel.
+var _e2e_log := {}
+func _wait_msg(var_name: String) -> void:
+	while true:
+		await get_tree().process_frame
+		if var_name == "pool" and not _pool_ids.is_empty(): return
+		if var_name == "preset" and not _preset_deck.is_empty(): return
+
+func _run_custom_e2e() -> void:
+	bridge.send({"cmd": "preset", "key": "rockers"})
+	await _wait_msg("preset")
+	var legends: Array = _preset_deck["legends"]
+	bridge.send({"cmd": "pool", "legends": legends})
+	await _wait_msg("pool")
+	# a deliberately clunky legal deck: the 40 most expensive legal cards, up to 3 copies each
+	var pool: Array = _pool_ids.duplicate()
+	pool.sort_custom(func(a, b): return int(cards[a].get("cost", 0) if cards[a].get("cost") != null else 0) > int(cards[b].get("cost", 0) if cards[b].get("cost") != null else 0))
+	var wanted: Array = []
+	for id in pool:
+		for k in 3:
+			if wanted.size() < 40: wanted.append(id)
+	_open_editor()
+	editor.deck_name = "E2E deck"
+	editor.name_edit.text = "E2E deck"
+	await get_tree().create_timer(1.0).timeout
+	var clicks := 0
+	# legends first (type filter), through the real ray-cast path
+	editor.type_filter = "Legend"
+	editor._apply_filters()
+	for lid in legends:
+		clicks += await _click_card_in_editor(lid)
+	editor.type_filter = "Tous"
+	editor._apply_filters()
+	for id in wanted:
+		clicks += await _click_card_in_editor(id)
+	await get_tree().create_timer(0.6).timeout
+	_e2e_log["built"] = "legends=%d main=%d clicks=%d valid=%s" % [editor.deck["legends"].size(), editor.deck["main"].size(), clicks, editor.valid_label.text.left(40)]
+	print("E2E build: ", _e2e_log["built"])
+	# diagnose
+	editor._start("analyze")
+	await editor.report_ready
+	print("E2E analyse: weak_cards=%d  text_has_faiblesses=%s" % [editor.weak_ids.size(), str(editor.report_text.text.contains("Faiblesses"))])
+	await get_tree().create_timer(0.5).timeout
+	if screenshot_path != "": get_viewport().get_texture().get_image().save_png(screenshot_path)
+	# improve
+	var before_main: Array = editor.deck["main"].duplicate()
+	editor._start("improve")
+	await editor.report_ready
+	var imp: Dictionary = editor.last_improvement
+	print("E2E improve: swaps=%d improved=%s validation=%s" % [imp.get("swaps", []).size(), str(imp.get("improved")), JSON.stringify(imp.get("validation", {}))])
+	await get_tree().create_timer(0.5).timeout
+	if screenshot_path != "": get_viewport().get_texture().get_image().save_png(screenshot_path.replace(".png", "_improve.png"))
+	editor._apply_improvement()
+	var changed := 0
+	for id in editor.deck["main"]:
+		if not before_main.has(id): changed += 1
+	print("E2E applied: changed_cards=%d size=%d" % [changed, editor.deck["main"].size()])
+	await get_tree().create_timer(0.6).timeout
+	editor._save()
+	print("E2E saved: ", DeckEditor3D.load_all().has("E2E deck"))
+	editor.close()
+	await get_tree().process_frame
+	var ids: Array = []
+	for i in menu.find_children("*", "OptionButton", true, false)[0].item_count: ids.append((menu.find_children("*", "OptionButton", true, false)[0] as OptionButton).get_item_text(i))
+	print("E2E menu lists custom deck: ", ids.any(func(t): return String(t).contains("E2E deck")))
+	deck_pick[0] = "custom:E2E deck"
+	_autoplay = true
+	_autoplay_asks = -100000      # keep playing to the end instead of pausing the demo
+	_start_duel()
+
+func _click_card_in_editor(id: String) -> int:
+	var idx: int = editor.ids.find(id)
+	if idx < 0: return 0
+	editor.page = idx / DeckEditor3D.PER_PAGE
+	editor._show_page()
+	await get_tree().create_timer(0.35).timeout
+	for c in editor.wall.get_children():
+		if (c as Card3D).card_id == id:
+			var hit := editor._card_at(cam.unproject_position((c as Card3D).global_position))
+			if hit == c:
+				editor.add_card(id)
+				return 1
+	return 0
+
+func _e2e_over(m: Dictionary) -> void:
+	print("E2E duel finished: winner=%s reason=%s custom_cards=%d" % [str(m.get("winner")), String(m.get("reason", "")), editor.deck["main"].size()])
 	get_tree().quit()

@@ -8,8 +8,12 @@ permissions:
 jobs:
   bridge:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Une partie complete via le pont avec le vrai moteur
         run: node game3d/bridge/test_bridge.cjs
+      - name: Deck personnalise reellement joue
+        run: node game3d/bridge/test_custom_deck.cjs
+      - name: Diagnostic et amelioration de deck
+        run: node game3d/bridge/test_analysis.cjs

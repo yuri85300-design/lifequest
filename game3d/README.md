@@ -37,6 +37,16 @@ godot --path . -- --autoplay --shot=/tmp/duel.png            # démo automatique
 - **Éditeur de deck 3D** : les 150 cartes sur un mur paginé (18 par page), recherche, filtres couleur et type, clic gauche pour ajouter, clic droit pour retirer, molette pour changer de page, compteur ×N sur chaque carte. **La légalité vient du moteur audité** (commande `validate` du pont) : tailles 40–50, RAM des Légendes, copies. Sauvegarde dans `user://decks.json` ; les decks sauvegardés apparaissent (★) dans le menu et se jouent contre l'IA via `deck0obj` du pont.
 - Tests : `--editor-test` (construit un deck avec le vrai chemin souris), `node bridge/test_bridge.cjs` (validation + partie complète).
 
+## Diagnostic et amélioration de deck (itération 5)
+Dans l'éditeur : **🔍 Analyser** et **⚙ Améliorer** (calcul fait par le moteur audité, `bridge/deck_analysis.cjs`, sans règle propre).
+- **Structure** : courbe de coût, répartition par type, cartes à coût 0-2, coût moyen, régularité, avec avertissements en français.
+- **Main de départ** : probabilités exactes (6 cartes) d'avoir 0, 1 ou 2 cartes jouables tôt.
+- **Résultats simulés** : parties contre les 10 decks du jeu, des deux côtés de la table → faiblesses par adversaire.
+- **Cartes faibles** : reste en main, impact sur les victoires quand on la pioche, coût trop élevé ; elles sont marquées ⚠ dans la liste et en rouge sur le mur.
+- **Amélioration** : échanges proposés (jusqu'à 6, 10 si la structure est mauvaise), cherchés sur les pires adversaires, puis **vérifiés sur des parties jamais vues** avec un z-score. Verdict honnête : *confirmée / probable / faible / non confirmée* ; « Appliquer » seulement recommandé si l'amélioration est prouvée.
+- Mesuré : un deck volontairement injouable (40 cartes les plus chères) passe de 0 % à 32 % (160 parties neuves, z = 8,7) ; sur des decks déjà bons du jeu, l'outil dit honnêtement que l'amélioration n'est **pas prouvée**.
+- Tests : `node bridge/test_analysis.cjs`, `node bridge/test_custom_deck.cjs` (le deck envoyé est bien celui joué) et le test bout en bout `godot --path . -- --custom-e2e` : construit un deck avec de vrais clics → analyse → amélioration → application → enregistrement → choix dans le menu → duel complet.
+
 ## Pas encore fait (prochaines étapes)
 - Animations de combat plus riches, lancer de dés animé, éditeur de deck et campagne en 3D.
 - Export Android : le pont Node n'existe pas sur mobile ; il faudra embarquer le moteur (QuickJS) ou le porter.

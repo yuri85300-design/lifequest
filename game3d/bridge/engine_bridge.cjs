@@ -6,6 +6,7 @@
  *  client -> bridge : {"cmd":"new","deck0":"rockers","deck1":"voodoo","seed":7}
  *                     {"cmd":"answer","id":N,"value":...}           (reply to an "ask")
  *                     {"cmd":"validate","deck":{legends:[],main:[]}}  -> {"ev":"valid","errors":[...]}
+ *                     {"cmd":"analyze","deck":{...}} -> progress.. {"ev":"analysis"}   {"cmd":"improve","deck":{...}} -> {"ev":"improvement"}
  *                     {"cmd":"cards"}                                (card catalogue)
  *  bridge -> client : {"ev":"ready"} {"ev":"cards","cards":{...}}
  *                     {"ev":"state","state":{...}}                    (after every ui event / before every ask)
@@ -17,8 +18,9 @@ const fs=require('fs'),vm=require('vm'),path=require('path'),readline=require('r
 const ctx={console:{log(){},error:console.error},performance,Date,Math,setTimeout,clearTimeout,structuredClone};
 ctx.window=ctx;ctx.globalThis=ctx;vm.createContext(ctx);
 const ENGINE=process.env.PRIME_ENGINE_PATH||path.join(__dirname,'..','..','native','engine.js');
-vm.runInContext(fs.readFileSync(ENGINE,'utf8')+'\nglobalThis.__A={Game,GameOver,CARDS,FastPolicy,presetDecks,validateDeck};',ctx);
+vm.runInContext(fs.readFileSync(ENGINE,'utf8')+'\nglobalThis.__A={Game,GameOver,CARDS,FastPolicy,presetDecks,validateDeck,NightmareForge:globalThis.NightmareForge,DeckPlanAI:globalThis.DeckPlanAI};',ctx);
 const {Game,GameOver,CARDS,FastPolicy,presetDecks,validateDeck}=ctx.__A;
+const analyzer=require('./deck_analysis.cjs')(ctx.__A);
 const send=o=>process.stdout.write(JSON.stringify(o)+'\n');
 let game=null,askId=0;const pending=new Map();const HUMAN=0;
 
@@ -75,6 +77,10 @@ rl.on('line',line=>{let m;try{m=JSON.parse(line);}catch{return send({ev:'error',
   else if(m.cmd==='answer'){const r=pending.get(m.id);if(r){pending.delete(m.id);r(m.value);}}
   else if(m.cmd==='cards'){const out={};for(const[k,c]of Object.entries(CARDS))out[k]={name:c.name,sub:c.sub,type:c.type,color:c.color,cost:c.cost,power:c.power,ram:c.ram,txt:c.txt,tags:c.tags};send({ev:'cards',cards:out});}
   else if(m.cmd==='validate'){let errors=[];try{errors=validateDeck({legends:m.deck.legends||[],main:m.deck.main||[]});}catch(e){errors=[String(e.message||e)];}send({ev:'valid',errors});}
+  else if(m.cmd==='analyze'){analyzer.analyze(m.deck,{progress:p=>send({ev:'progress',...p})}).then(a=>send({ev:'analysis',analysis:a})).catch(e=>send({ev:'error',msg:String(e.stack||e).slice(0,400)}));}
+  else if(m.cmd==='improve'){(async()=>{const a=await analyzer.analyze(m.deck,{progress:p=>send({ev:'progress',...p})});const r=await analyzer.improve(m.deck,a,{progress:p=>send({ev:'progress',...p})});send({ev:'improvement',analysis:a,improvement:r});})().catch(e=>send({ev:'error',msg:String(e.stack||e).slice(0,400)}));}
+  else if(m.cmd==='pool'){const F=ctx.__A.NightmareForge;send({ev:'pool',ids:F.cardPool(m.legends||[])});}
+  else if(m.cmd==='preset'){const P=presetDecks(7);const d=P[m.key];send({ev:'preset',key:m.key,deck:d?{legends:d.legends,main:d.main,name:d.name}:null});}
   else if(m.cmd==='decks'){const P=presetDecks(7);send({ev:'decks',decks:Object.fromEntries(Object.entries(P).map(([k,d])=>[k,{name:d.name}]))});}
 });
 send({ev:'ready'});
