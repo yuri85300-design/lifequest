@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29006,
-  "version": "2.9.6",
+  "version_code": 29007,
+  "version": "2.9.7",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.6/prime-content-v2.9.6.zip",
-  "sha256": "f73cfd6a0361dcbdcedd4c6762e3881c8038dbe6fce0bea61fb728313f1c0f2d",
-  "notes": "Deck Lab : jusqu’à trois générations et 19 variantes, quatre échanges cumulés, validation indépendante et secours adaptatif défensif. Règles et sauvegardes conservées."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.7/prime-content-v2.9.7.zip",
+  "sha256": "cf5ec1c519373bd823b340ca3f5962be70d467753ce63cf2af63a926524478e8",
+  "notes": "Deck Lab : ligue de cinq politiques adverses spécialisées, matrice des 25 confrontations archétype/style. Règles et sauvegardes conservées."
 }
