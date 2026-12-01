@@ -41,6 +41,12 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild -project ios/PrimeIOS.xcodeproj -scheme PrimeIOS -destination "id=$(cat "$RUNNER_TEMP/prime-udid")" -derivedDataPath "$RUNNER_TEMP/prime-sim" -resultBundlePath "$RUNNER_TEMP/PrimeIOS.xcresult" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+      - name: Print structured XCTest failure details
+        if: failure()
+        run: |
+          if [ -d "$RUNNER_TEMP/PrimeIOS.xcresult" ]; then
+            xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/PrimeIOS.xcresult" --format json || true
+          fi
       - name: Compile device application (unsigned, not installable)
         run: |
           set -euo pipefail

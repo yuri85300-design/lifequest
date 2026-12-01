@@ -102,6 +102,11 @@ final class PrimeController: UIViewController, WKNavigationDelegate, WKScriptMes
         guard message.name == "prime", message.frameInfo.isMainFrame,
               isLocal(message.frameInfo.request.url),
               let body = message.body as? [String: Any], let kind = body["kind"] as? String else { return }
+        if kind == "smoke", isSmoke, let stage = body["stage"] as? String {
+            status.text = "SMOKE_RUNNING: " + stage
+            NSLog("PRIME_IOS_STAGE %@", stage)
+            return
+        }
         if kind == "updates" { UIApplication.shared.open(updates); return }
         guard kind == "export", let name = body["name"] as? String, let text = body["text"] as? String,
               text.utf8.count <= 8 * 1024 * 1024, presentedViewController == nil else { return }
@@ -122,28 +127,63 @@ final class PrimeController: UIViewController, WKNavigationDelegate, WKScriptMes
 
     private func runSmoke() {
         let code = """
+        let stage = 'runtime';
         const sleep = ms => new Promise(r=>setTimeout(r,ms));
-        if(!document.querySelector('#app') || !window.Native7Gigs || !window.isSecureContext || !crypto.subtle) throw Error('runtime / secure context');
-        localStorage.setItem('septgigs.__iosSmoke','ok');
-        if(localStorage.getItem('septgigs.__iosSmoke')!=='ok') throw Error('storage');
-        localStorage.removeItem('septgigs.__iosSmoke');
-        const imagePath = Object.values(LOCAL_FR_ART)[0];
-        const image = new Image(); image.src=imagePath; await image.decode();
-        const worker = new Worker('ai-worker.js');
-        try { await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('worker timeout')),15000);worker.onmessage=e=>{if(e.data.ready){clearTimeout(timeout);resolve();}};worker.onerror=e=>{clearTimeout(timeout);reject(Error(e.message||'worker error'));};}); }
-        finally { worker.terminate(); }
-        const lab = document.querySelector('[data-nav="decklab"]');
-        if(!lab) throw Error('deck lab missing');
-        lab.click(); await sleep(350);
-        if(!document.querySelector('#deckLabRun')) throw Error('deck lab route');
-        const hq = await window.StoryCinema283.ensureHQ();
-        if(!hq || !window.StoryCinema283.isHQ()) throw Error('HQ campaign');
-        return 'PRIME_IOS_SMOKE_PASS';
+        const report = value => window.webkit.messageHandlers.prime.postMessage({kind:'smoke',stage:value});
+        const step = value => { stage=value; report(value); };
+        const waitFor = async (predicate, ms=10000) => {
+          const until=Date.now()+ms;
+          while(Date.now()<until){if(predicate())return;await sleep(100);}
+          if(!predicate())throw Error('condition not reached');
+        };
+        try {
+          step('runtime');
+          await waitFor(()=>document.querySelector('#app .home') && window.CARDS && window.StoryCinema283);
+          if(!window.Native7Gigs || !window.isSecureContext || !window.crypto?.subtle) throw Error('native bridge or secure context unavailable');
+          const ids=Object.keys(window.CARDS);
+          if(ids.length!==150)throw Error('expected 150 cards, got '+ids.length);
+          step('storage');
+          localStorage.setItem('septgigs.__iosSmoke','ok');
+          if(localStorage.getItem('septgigs.__iosSmoke')!=='ok') throw Error('localStorage write/read failed');
+          localStorage.removeItem('septgigs.__iosSmoke');
+          step('card-image');
+          // LOCAL_FR_ART lives in the UI closure, not in the page-global scope.
+          // The verified asset builder names files using the public engine card IDs.
+          const image = new Image(); image.src='images_vf/'+encodeURIComponent(ids[0])+'.webp'; await image.decode();
+          if(!image.naturalWidth || !image.naturalHeight)throw Error('card image is empty');
+          step('worker');
+          const worker = new Worker('ai-worker.js');
+          try { await new Promise((resolve,reject)=>{
+            const timeout=setTimeout(()=>reject(Error('worker timeout')),15000);
+            worker.onmessage=e=>{if(e.data.ready){clearTimeout(timeout);resolve();}};
+            worker.onerror=e=>{clearTimeout(timeout);reject(Error(e.message||'worker error'));};
+          }); } finally { worker.terminate(); }
+          step('deck-lab');
+          const lab = document.querySelector('[data-nav="decklab"]');
+          if(!lab) throw Error('deck lab missing');
+          lab.click(); await waitFor(()=>document.querySelector('#deckLabRun'));
+          step('campaign-hq');
+          const hq = await window.StoryCinema283.ensureHQ();
+          if(!hq || !window.StoryCinema283.isHQ()) {
+            const detail=document.querySelector('[data-hq-status]')?.textContent || '';
+            throw Error('HQ campaign install failed: '+detail);
+          }
+          return 'PRIME_IOS_SMOKE_PASS';
+        } catch(e) {
+          return 'SMOKE_FAIL ['+stage+']: '+String(e?.stack || e?.message || e).slice(0,600);
+        }
         """
         web.callAsyncJavaScript(code, arguments: [:], in: nil, in: .page) { [weak self] result in
             switch result {
-            case .success(let value): self?.status.text = value as? String ?? "SMOKE_BAD_RESULT"
-            case .failure(let error): self?.fail("SMOKE_FAIL: \(error.localizedDescription)")
+            case .success(let value):
+                let message = value as? String ?? "SMOKE_FAIL: invalid probe result"
+                self?.fail(message)
+                NSLog("PRIME_IOS_PROBE %@", message)
+            case .failure(let error):
+                let info = error as NSError
+                let message = "SMOKE_FAIL: " + info.localizedDescription + " " + String(describing: info.userInfo)
+                self?.fail(message)
+                NSLog("PRIME_IOS_PROBE %@", message)
             }
         }
     }

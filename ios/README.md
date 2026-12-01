@@ -13,3 +13,6 @@ Choisir un iPhone et son équipe Apple dans Signing & Capabilities, activer la s
 
 ## Validation et limites
 Le workflow macOS vérifie le runtime publié, compile pour simulateur, teste le vrai WKWebView (stockage, Web Worker, carte VF, laboratoire et pack HQ), puis compile un binaire iPhone non signé. L'IPA non signé n'est pas installable directement. Validation réelle sur iPhone, persistance après redémarrage, duels complets, performance et import de sauvegardes Android restent à effectuer. Le candidat 3.0 n'est pas intégré. Le multijoueur et l'apprentissage en arrière-plan ne sont pas certifiés sur iOS. Aucun changement de la version Android.
+
+## Correctif du 1er décembre 2026
+Le premier test compilait mais levait une exception JavaScript. Le probe utilisait LOCAL_FR_ART, variable privée de l'interface : il utilise désormais les IDs publics de CARDS et vérifie l'image réellement décodée, sans modifier le moteur. Chaque étape est identifiée, les exceptions sont explicites, et XCTest échoue immédiatement si le probe signale une erreur. La production de l'IPA reste conditionnée au succès du test.
