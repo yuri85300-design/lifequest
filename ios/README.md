@@ -19,3 +19,6 @@ Le premier test compilait mais levait une exception JavaScript. Le probe utilisa
 
 ## Candidat iOS 2.9.12
 Même source du laboratoire que le candidat Android 2.9.12. Le build vérifie d'abord le ZIP 2.9.11 publié, puis compare byte à byte le moteur et le worker de la nouvelle version. Le test WebKit exécute une véritable analyse courte avec la contre-épreuve activée. Ce binaire candidat ne préjuge pas du résultat de la publication Android. Il demeure non signé.
+
+## Candidat iOS 2.9.13
+Même moteur et même runtime que le candidat Android 2.9.13. Validation de la base publiée 2.9.12, deux générations de population dans WebKit et contre-épreuve. Le fichier IPA demeure non signé. Le détail des ressources est accessible en touchant le compteur €$.

@@ -15,13 +15,13 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         work = Path(work)
         build = work/"runtime"
-        subprocess.run(["python3", str(ROOT/"native/build_ota_content.py"), "--source", str(ROOT/"native/prime_v2911_runtime.html"), "--version","2.9.11","--version-code","29011","--out",str(build)],check=True)
+        subprocess.run(["python3", str(ROOT/"native/build_ota_content.py"), "--source", str(ROOT/"native/prime_v2912_runtime.html"), "--version","2.9.12","--version-code","29012","--out",str(build)],check=True)
         with zipfile.ZipFile(args.published) as z:
             assert set(z.namelist()) == {"index.html","ai-worker.js"}
             for name in z.namelist(): assert z.read(name) == (build/name).read_bytes(), name
         # Validate the installed baseline against the public release; build the new candidate from the same source as Android.
         candidate = work/"candidate"
-        subprocess.run(["python3", str(ROOT/"native/build_ota_content.py"), "--source", str(ROOT/"native/prime_v2912_runtime.html"), "--version","2.9.12","--version-code","29012","--out",str(candidate)],check=True)
+        subprocess.run(["python3", str(ROOT/"native/build_ota_content.py"), "--source", str(ROOT/"native/prime_v2913_runtime.html"), "--version","2.9.13","--version-code","29013","--out",str(candidate)],check=True)
         for name in ("engine.js","ai-worker.js"):
             assert (candidate/name).read_bytes() == (build/name).read_bytes(), name
         build = candidate

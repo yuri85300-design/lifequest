@@ -1,0 +1,3 @@
+# PRIME 2.9.13 – population de decks et ressources
+
+Jusqu'à trois lignées sélectionnées sur score et diversité de cartes. Chaque génération compare les parents et jusqu'à six nouveaux enfants sur une série commune. Mutations et croisements limités à quatre échanges nets, deck légal et collection respectée. Les lignées ne consultent jamais les deux validations finales. Le mode historique reste accessible. Ressources : détail des Eddies prêts et Légendes payeuses, contrôle premier/second joueur, vente normale une fois par tour. Moteur inchangé. Pas de modification automatique des decks. Publication conditionnée aux audits.
