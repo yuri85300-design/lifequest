@@ -1,0 +1,151 @@
+import UIKit
+import WebKit
+
+@main
+final class PrimeApp: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        let window = UIWindow(frame: UIScreen.main.bounds)
+        window.rootViewController = PrimeController()
+        window.makeKeyAndVisible()
+        self.window = window
+        return true
+    }
+}
+
+final class PrimeController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
+    private var web: WKWebView!
+    private var server: LoopbackServer?
+    private let status = UILabel()
+    private var isSmoke = ProcessInfo.processInfo.arguments.contains("--prime-smoke")
+    private var didProbe = false
+    private let updates = URL(string: "https://github.com/yuri85300-design/lifequest/releases")!
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(red: 0.02, green: 0.04, blue: 0.07, alpha: 1)
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()
+        config.allowsInlineMediaPlayback = true
+        config.defaultWebpagePreferences.allowsContentJavaScript = true
+        let bridge = """
+        (() => {
+          Object.defineProperty(window, 'Native7Gigs', {value: Object.freeze({
+            saveText(name, text) { window.webkit.messageHandlers.prime.postMessage({kind:'export',name:String(name),text:String(text)}); },
+            checkForUpdates() { window.webkit.messageHandlers.prime.postMessage({kind:'updates'}); }
+          }), writable:false, configurable:false});
+        })();
+        """
+        config.userContentController.addUserScript(WKUserScript(source: bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController.add(self, name: "prime")
+        web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = self
+        web.isOpaque = false
+        web.backgroundColor = view.backgroundColor
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(web)
+        NSLayoutConstraint.activate([
+            web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            web.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            web.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            web.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor)
+        ])
+        status.textColor = .white
+        status.backgroundColor = view.backgroundColor
+        status.textAlignment = .center
+        status.numberOfLines = 0
+        status.accessibilityIdentifier = "primeStatus"
+        status.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(status)
+        NSLayoutConstraint.activate([
+            status.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            status.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            status.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, multiplier: 0.9)
+        ])
+        status.text = "Chargement de 7 Gigs PRIME…"
+        guard let root = Bundle.main.url(forResource: "Web", withExtension: nil) else {
+            fail("Ressources du jeu absentes."); return
+        }
+        do {
+            let server = LoopbackServer(root: root)
+            self.server = server
+            try server.start { [weak self] result in
+                switch result {
+                case .success: self?.web.load(URLRequest(url: LoopbackServer.origin))
+                case .failure(let error): self?.fail("Serveur local indisponible : \(error.localizedDescription)")
+                }
+            }
+        } catch { fail(error.localizedDescription) }
+    }
+
+    private func isLocal(_ url: URL?) -> Bool {
+        url?.scheme == "http" && url?.host == "127.0.0.1" && url?.port == Int(LoopbackServer.port)
+    }
+    private func fail(_ message: String) { status.text = message; status.isHidden = false }
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if isLocal(action.request.url) { decisionHandler(.allow); return }
+        decisionHandler(.cancel)
+        if action.navigationType == .linkActivated, let url = action.request.url, url.scheme == "https" {
+            UIApplication.shared.open(url)
+        }
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        status.isHidden = !isSmoke
+        if isSmoke && !didProbe { didProbe = true; runSmoke() }
+    }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { fail(error.localizedDescription) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { fail(error.localizedDescription) }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "prime", message.frameInfo.isMainFrame,
+              isLocal(message.frameInfo.request.url),
+              let body = message.body as? [String: Any], let kind = body["kind"] as? String else { return }
+        if kind == "updates" { UIApplication.shared.open(updates); return }
+        guard kind == "export", let name = body["name"] as? String, let text = body["text"] as? String,
+              text.utf8.count <= 8 * 1024 * 1024, presentedViewController == nil else { return }
+        let safe = name.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) || "-_.".unicodeScalars.contains($0) ? String($0) : "_" }.joined()
+        let filename = String(safe.prefix(90)).trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let file = dir.appendingPathComponent(filename.isEmpty ? "prime-export.json" : filename)
+            try Data(text.utf8).write(to: file, options: .atomic)
+            let activity = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            activity.popoverPresentationController?.sourceView = view
+            activity.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+            activity.completionWithItemsHandler = { _,_,_,_ in try? FileManager.default.removeItem(at: dir) }
+            present(activity, animated: true)
+        } catch { try? FileManager.default.removeItem(at: dir); fail("Export impossible : \(error.localizedDescription)") }
+    }
+
+    private func runSmoke() {
+        let code = """
+        const sleep = ms => new Promise(r=>setTimeout(r,ms));
+        if(!document.querySelector('#app') || !window.Native7Gigs || !window.isSecureContext || !crypto.subtle) throw Error('runtime / secure context');
+        localStorage.setItem('septgigs.__iosSmoke','ok');
+        if(localStorage.getItem('septgigs.__iosSmoke')!=='ok') throw Error('storage');
+        localStorage.removeItem('septgigs.__iosSmoke');
+        const imagePath = Object.values(LOCAL_FR_ART)[0];
+        const image = new Image(); image.src=imagePath; await image.decode();
+        const worker = new Worker('ai-worker.js');
+        try { await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('worker timeout')),15000);worker.onmessage=e=>{if(e.data.ready){clearTimeout(timeout);resolve();}};worker.onerror=e=>{clearTimeout(timeout);reject(Error(e.message||'worker error'));};}); }
+        finally { worker.terminate(); }
+        const lab = document.querySelector('[data-nav="decklab"]');
+        if(!lab) throw Error('deck lab missing');
+        lab.click(); await sleep(350);
+        if(!document.querySelector('#deckLabRun')) throw Error('deck lab route');
+        const hq = await window.StoryCinema283.ensureHQ();
+        if(!hq || !window.StoryCinema283.isHQ()) throw Error('HQ campaign');
+        return 'PRIME_IOS_SMOKE_PASS';
+        """
+        web.callAsyncJavaScript(code, arguments: [:], in: nil, in: .page) { [weak self] result in
+            switch result {
+            case .success(let value): self?.status.text = value as? String ?? "SMOKE_BAD_RESULT"
+            case .failure(let error): self?.fail("SMOKE_FAIL: \(error.localizedDescription)")
+            }
+        }
+    }
+    deinit { web?.configuration.userContentController.removeScriptMessageHandler(forName: "prime") }
+}

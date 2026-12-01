@@ -1,0 +1,65 @@
+name: PRIME 2.9.11 - iPhone build and simulator
+on:
+  push:
+    branches: ['ios/prime-2.9.11']
+    paths: ['ios/**', '.github/workflows/ios-prime-2911.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios-prime-2911.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch and verify published assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/prime"
+          gh release download prime-v2.5.4 --pattern '7Gigs-PRIME-2.5.4.apk' --dir "$RUNNER_TEMP/prime"
+          gh release download prime-content-v2.9.11 --pattern 'prime-content-v2.9.11.zip' --dir "$RUNNER_TEMP/prime"
+          python3 ios/prepare_web.py --apk "$RUNNER_TEMP/prime/7Gigs-PRIME-2.5.4.apk" --published "$RUNNER_TEMP/prime/prime-content-v2.9.11.zip"
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd ios
+          xcodegen generate
+      - name: Select iPhone simulator
+        run: |
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/simulators.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["devices"]; print(next(v["udid"] for k in sorted(d,reverse=True) if "iOS" in k for v in d[k] if v["name"].startswith("iPhone") and v["isAvailable"]))' "$RUNNER_TEMP/simulators.json" > "$RUNNER_TEMP/prime-udid"
+          xcrun simctl boot "$(cat "$RUNNER_TEMP/prime-udid")" || true
+          xcrun simctl bootstatus "$(cat "$RUNNER_TEMP/prime-udid")" -b
+      - name: Build and verify actual iOS WebKit runtime
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/PrimeIOS.xcodeproj -scheme PrimeIOS -destination "id=$(cat "$RUNNER_TEMP/prime-udid")" -derivedDataPath "$RUNNER_TEMP/prime-sim" -resultBundlePath "$RUNNER_TEMP/PrimeIOS.xcresult" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+      - name: Compile device application (unsigned, not installable)
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/PrimeIOS.xcodeproj -scheme PrimeIOS -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/prime-device" CODE_SIGNING_ALLOWED=NO build
+          mkdir -p "$RUNNER_TEMP/unsigned/Payload"
+          cp -R "$RUNNER_TEMP/prime-device/Build/Products/Release-iphoneos/PrimeIOS.app" "$RUNNER_TEMP/unsigned/Payload/"
+          cd "$RUNNER_TEMP/unsigned"
+          zip -qry PrimeIOS-2.9.11-UNSIGNED.ipa Payload
+          shasum -a 256 PrimeIOS-2.9.11-UNSIGNED.ipa > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PRIME-iOS-2.9.11-UNSIGNED
+          path: |
+            ${{ runner.temp }}/unsigned/PrimeIOS-2.9.11-UNSIGNED.ipa
+            ${{ runner.temp }}/unsigned/SHA256SUMS.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PRIME-iOS-simulator-evidence
+          path: ${{ runner.temp }}/PrimeIOS.xcresult
+          if-no-files-found: warn

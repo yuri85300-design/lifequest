@@ -1,0 +1,15 @@
+# 7GIGS PRIME iOS – 2.9.11 (candidat)
+Portage natif WKWebView du jeu existant, iOS 16+, iPhone/iPad. La branche Android et le moteur ne sont pas modifiés. Le jeu HTML et le worker sont comparés au ZIP publié avant l'unique changement de chemin des illustrations HQ. Les 150 cartes VF sont copiées depuis l'APK original vérifié; les 150 illustrations HQ sont embarquées avec vérification SHA-256. Le serveur HTTP statique est limité à 127.0.0.1 et à une origine stable pour IndexedDB, localStorage, Web Workers et crypto.subtle. Aucun serveur externe nécessaire au solo. Export par feuille de partage iOS. Le bouton mise à jour ouvre GitHub; pas de remplacement OTA de code iOS.
+
+## Compiler sur Mac
+Installer Xcode, XcodeGen, Node.js et Python 3. Télécharger les deux archives publiques depuis les releases prime-v2.5.4 et prime-content-v2.9.11. Depuis la racine :
+```sh
+python3 ios/prepare_web.py --apk /path/7Gigs-PRIME-2.5.4.apk --published /path/prime-content-v2.9.11.zip
+cd ios
+xcodegen generate
+open PrimeIOS.xcodeproj
+```
+Choisir un iPhone et son équipe Apple dans Signing & Capabilities, activer la signature automatique, puis Run. Un compte Apple gratuit permet le déploiement personnel via Xcode sous les limites Apple; TestFlight nécessite un compte développeur approprié. Ne jamais déposer de certificats, mots de passe ou profils privés sur GitHub.
+
+## Validation et limites
+Le workflow macOS vérifie le runtime publié, compile pour simulateur, teste le vrai WKWebView (stockage, Web Worker, carte VF, laboratoire et pack HQ), puis compile un binaire iPhone non signé. L'IPA non signé n'est pas installable directement. Validation réelle sur iPhone, persistance après redémarrage, duels complets, performance et import de sauvegardes Android restent à effectuer. Le candidat 3.0 n'est pas intégré. Le multijoueur et l'apprentissage en arrière-plan ne sont pas certifiés sur iOS. Aucun changement de la version Android.
