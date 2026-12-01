@@ -7041,7 +7041,7 @@ const DeckLab=(()=>{
  }
  // Combine disjoint edits against the original deck, not successively selected holdout results.
  function combinations(base,ranked,owned=null,max=3){
-  const out=[],seen=new Set(),top=ranked.slice(0,3);
+  const out=[],seen=new Set(),top=ranked.slice(0,8);
   const signature=d=>d.main.slice().sort().join('|');
   const originals=new Set([signature(base),...ranked.map(x=>signature(x.deck))]);
   for(let i=0;i<top.length;i++)for(let j=i+1;j<top.length&&out.length<max;j++){
