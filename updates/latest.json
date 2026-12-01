@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29010,
-  "version": "2.9.10",
+  "version_code": 29011,
+  "version": "2.9.11",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.10/prime-content-v2.9.10.zip",
-  "sha256": "9f6ca6f7cd2af3298b37899aa0c3955d7a95e0b0a773187910d710ce51177229",
-  "notes": "Deck Lab : observations de cartes en duel, suggestions ciblées, tests de retrait d’échange et optimisation après combat solo. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.11/prime-content-v2.9.11.zip",
+  "sha256": "bd074d64c77e82cc12d5b7cb74151ccb34fb20fa9c0408e1e1ded7b98c2e3e3b",
+  "notes": "Deck Lab : six politiques testées sur le deck original et sa variante, sélection préalable et validation indépendante en quatre configurations. Moteur et sauvegardes conservés."
 }
