@@ -22,3 +22,6 @@ Même source du laboratoire que le candidat Android 2.9.12. Le build vérifie d'
 
 ## Candidat iOS 2.9.13
 Même moteur et même runtime que le candidat Android 2.9.13. Validation de la base publiée 2.9.12, deux générations de population dans WebKit et contre-épreuve. Le fichier IPA demeure non signé. Le détail des ressources est accessible en touchant le compteur €$.
+
+## Candidat iOS 2.9.14
+Même runtime du métagame que le candidat Android. La base publiée 2.9.12 reste la référence d'intégrité du moteur. WebKit doit exécuter une génération complète de métagame, puis une double validation courte, en plus des tests existants. L'IPA est non signé.

@@ -21,7 +21,7 @@ def main():
             for name in z.namelist(): assert z.read(name) == (build/name).read_bytes(), name
         # Validate the installed baseline against the public release; build the new candidate from the same source as Android.
         candidate = work/"candidate"
-        subprocess.run(["python3", str(ROOT/"native/build_ota_content.py"), "--source", str(ROOT/"native/prime_v2913_runtime.html"), "--version","2.9.13","--version-code","29013","--out",str(candidate)],check=True)
+        subprocess.run(["python3", str(ROOT/"native/build_ota_content.py"), "--source", str(ROOT/"native/prime_v2914_runtime.html"), "--version","2.9.14","--version-code","29014","--out",str(candidate)],check=True)
         for name in ("engine.js","ai-worker.js"):
             assert (candidate/name).read_bytes() == (build/name).read_bytes(), name
         build = candidate

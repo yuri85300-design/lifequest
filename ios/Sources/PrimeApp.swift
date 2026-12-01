@@ -175,6 +175,12 @@ final class PrimeController: UIViewController, WKNavigationDelegate, WKScriptMes
           await waitFor(()=>document.querySelector('#deckLabStatus')?.textContent?.includes('Analyse terminée'),240000);
           const reportText=document.querySelector('#deckLabReport')?.textContent||'';
           if(!reportText.includes('lignées retenues')||!reportText.includes('Contre-épreuve indépendante')||!reportText.includes('Seconde série'))throw Error('replication result missing');
+          step('metagame');
+          setValue('#deckLabGenerations','1');
+          document.querySelector('#deckMetaRun').click();
+          await waitFor(()=>document.querySelector('#deckLabStatus')?.textContent?.includes('Métagame terminé'),240000);
+          const metaText=document.querySelector('#deckLabReport')?.textContent||'';
+          if(!metaText.includes('ligue directe')||!metaText.includes('Finaliste figé')||!metaText.includes('20/20 paires'))throw Error('metagame validation missing');
           step('campaign-hq');
           const hq = await window.StoryCinema283.ensureHQ();
           if(!hq || !window.StoryCinema283.isHQ()) {
