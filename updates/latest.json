@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29012,
-  "version": "2.9.12",
+  "version_code": 29013,
+  "version": "2.9.13",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.12/prime-content-v2.9.12.zip",
-  "sha256": "51c9c053cdb4a54d9bda89b30472a1f96104ade403fd5d95242309943e9bc1a7",
-  "notes": "Deck Lab : contre-épreuve indépendante, contrôle des régressions par adversaire et verdict de robustesse. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.13/prime-content-v2.9.13.zip",
+  "sha256": "b048f9e429b2540bd68409a4bb876fb6e0e19c990cbb22a82f53012e12232432",
+  "notes": "Deck Lab : population de trois lignées, croisements légaux et détail des ressources. Moteur et sauvegardes conservés."
 }
