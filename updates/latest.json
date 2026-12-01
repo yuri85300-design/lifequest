@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29009,
-  "version": "2.9.9",
+  "version_code": 29010,
+  "version": "2.9.10",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.9/prime-content-v2.9.9.zip",
-  "sha256": "63e062d4a1bd606e550978068089fd7635799aef95a2ab0d5b18745806afb42b",
-  "notes": "Ligue évolutive compétitive : mutations tactiques, cinq styles, validation indépendante et champion expérimental isolé. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.10/prime-content-v2.9.10.zip",
+  "sha256": "9f6ca6f7cd2af3298b37899aa0c3955d7a95e0b0a773187910d710ce51177229",
+  "notes": "Deck Lab : observations de cartes en duel, suggestions ciblées, tests de retrait d’échange et optimisation après combat solo. Moteur et sauvegardes conservés."
 }
