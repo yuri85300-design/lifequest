@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29004,
-  "version": "2.9.4",
+  "version_code": 29005,
+  "version": "2.9.5",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.4/prime-content-v2.9.4.zip",
-  "sha256": "f0e71ee93547c4a5ec0badfdc14444ff96810ec0d4c8c1d8328e57ebeb9a5416",
-  "notes": "IA tactique : échantillonnage diversifié, analyse du risque et Deck Lab multipolitique jusqu’à huit variantes. Règles, sauvegardes et illustrations conservées."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.5/prime-content-v2.9.5.zip",
+  "sha256": "87b8661e32b0990949eccff542658e8ca1006ac165b94b85ce61b4cfaa032cbf",
+  "notes": "Deck Lab : combinaisons de deux échanges, séries reproductibles et validation prudente. IA de secours conservant le champion. Règles et sauvegardes conservées."
 }
