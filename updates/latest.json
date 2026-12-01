@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29003,
-  "version": "2.9.3",
+  "version_code": 29004,
+  "version": "2.9.4",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.3/prime-content-v2.9.3.zip",
-  "sha256": "4a1548e6ae6eea0cbbd1870dd4b76ca199365ef3afdff74e0e9f3fedc466d6fd",
-  "notes": "Laboratoire de deck depuis l’accueil : simulations, échanges légaux et validation comparative. Moteur, sauvegardes et illustrations conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.4/prime-content-v2.9.4.zip",
+  "sha256": "f0e71ee93547c4a5ec0badfdc14444ff96810ec0d4c8c1d8328e57ebeb9a5416",
+  "notes": "IA tactique : échantillonnage diversifié, analyse du risque et Deck Lab multipolitique jusqu’à huit variantes. Règles, sauvegardes et illustrations conservées."
 }

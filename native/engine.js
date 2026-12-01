@@ -2486,8 +2486,8 @@ function knowledgeScore(g,i,a){
 function makeAI(level = 'normal') {
   const cfg = {
     facile: {noise: 2.1},
-    normal: {candidates: 9, finalists: 4, budget: 135, rounds: 3, maxRounds: 6},
-    expert: {candidates: 14, finalists: 7, budget: 510, rounds: 5, maxRounds: 15}
+    normal: {candidates: 9, finalists: 4, budget: 180, rounds: 2, maxRounds: 7},
+    expert: {candidates: 14, finalists: 7, budget: 700, rounds: 3, maxRounds: 16}
   }[level] || {candidates:7,lookahead:1};
   const ai = {
     level, decisions:0, thought: null,
@@ -2499,22 +2499,23 @@ function makeAI(level = 'normal') {
       let best={type:'pass'}, bestScore=-Infinity;
       const capped=acts.filter(a=>a.type==='pass'||a.type==='block'||a.type==='call'||a.type==='activate'||a.type==='play');
       for (const a of capped.slice(0,18)) {
-        let total=0, tested=0;
-        const n=level==='expert'?3:1;
+        let total=0, tested=0, worst=Infinity;
+        const n=level==='expert'?5:2;
         for (let k=0;k<n;k++) {
           const g2=g.clone(simDeciders(),{sim:true});
-          determinize(g2,i);
+          determinize(g2,i,(g.s.seed ^ Math.imul(g.s.turn+1,0x9e3779b9) ^ Math.imul(k+1,0x85ebca6b))|0);
           try {
             await runSim(g2, async()=>{
               const A2=g2.s.attack; if (!A2) return;
               if (a.type!=='pass') await g2.doReaction(i,a,A2);
               await g2.resolveAttack(A2);
             });
-            total+=evaluate(g2,i,g2.s.active); tested++;
+            const value=evaluate(g2,i,g2.s.active);total+=value;worst=Math.min(worst,value);tested++;
           } catch(_) { /* option incompatible dans ce contexte */ }
         }
         if (!tested) continue;
-        const score=total/tested + (a.type==='pass'?.2:0)+(!g.hooks.sim&&root.RivalLearning?root.RivalLearning.biasReaction(g,i,a,A,root.RivalLearningSession?.(),root.RivalLearningData?.()):0);
+        const mean=total/tested;
+        const score=mean-.12*Math.min(120,Math.max(0,mean-worst))-(n-tested)*3 + (a.type==='pass'?.2:0)+(!g.hooks.sim&&root.RivalLearning?root.RivalLearning.biasReaction(g,i,a,A,root.RivalLearningSession?.(),root.RivalLearningData?.()):0);
         if(score>bestScore){bestScore=score;best=a;}
       }
       return best;
@@ -2527,6 +2528,7 @@ function makeAI(level = 'normal') {
         const forced=!acts.some(a=>a.type==='end');
         // Recherche à faisceau : le préfiltrage élimine les coups sans intérêt sans
         // éliminer les attaques gagnantes et le passage de tour.
+        const t0=now();
         const source=dedupe(g,i,acts);
         const weights=root.AIChampion?.(); const ranked=source.map(a=>({a,score:(weights&&root.AdaptiveAI ? .82*root.AdaptiveAI.score(g,i,a,weights)+.18*fastScore(g,i,a) : fastScore(g,i,a))+knowledgeScore(g,i,a)+(root.DeckPlanAI?root.DeckPlanAI.bias(g,i,a,root.AIPlanChampion?.()):0)+(!g.hooks.sim&&root.RivalLearning?root.RivalLearning.bias(g,i,a,root.RivalLearningSession?.(),root.RivalLearningData?.()):0)})).sort((a,b)=>b.score-a.score);
         const shortlist=diverseShortlist(ranked,cfg.candidates);
@@ -2553,21 +2555,23 @@ function makeAI(level = 'normal') {
         if(!forced && !finalist.some(x=>x.a.type==='end')) {
           const end=candidates.find(x=>x.a.type==='end'); if(end) finalist.push(end);
         }
-        const stats=finalist.map(x=>({a:x.a,n:0,total:0,pre:x.pre}));
-        const t0=now(); let rounds=0;
+        const stats=finalist.map(x=>({a:x.a,n:0,total:0,worst:Infinity,failed:0,pre:x.pre}));
+        let rounds=0;
         do {
           const sampleSeed=(g.s.seed ^ Math.imul(g.s.turn+1,0x9e3779b9) ^ Math.imul(rounds+1,0x85ebca6b))|0;
           for (const st of stats) {
-            try { st.total+=await rollout(g,i,st.a,true,sampleSeed);st.n++; }
-            catch (_) { st.total+=st.pre-10;st.n++; }
+            try { const value=await rollout(g,i,st.a,true,sampleSeed);st.total+=value;st.worst=Math.min(st.worst,value);st.n++; }
+            catch (_) { st.failed++; }
           }
           rounds++;
           // Laisser le navigateur afficher une image et traiter les interactions.
           if (rounds%2===0 && !g.hooks.sim) await new Promise(r=>setTimeout(r,0));
-        } while ((rounds<cfg.rounds || (now()-t0<cfg.budget && rounds<cfg.maxRounds)) && rounds<cfg.maxRounds);
-        stats.sort((a,b)=>(b.total/Math.max(1,b.n)+b.pre*.18)-(a.total/Math.max(1,a.n)+a.pre*.18));
+        } while (rounds<cfg.maxRounds && now()-t0<cfg.budget);
+        // Rank complete samples only; retain a legal fallback if every rollout failed.
+        const rank=st=>{if(!st.n)return -Infinity;const mean=st.total/st.n;return mean+.18*st.pre-.12*Math.min(120,Math.max(0,mean-st.worst))-3*st.failed;};
+        const tested=stats.filter(st=>st.n>0).sort((a,b)=>rank(b)-rank(a));
         this.decisions++;
-        return stats[0].a;
+        return tested[0]?.a||finalist[0]?.a||ranked[0]?.a||{type:'end'};
       } finally { if(g.hooks.thinking) g.hooks.thinking(false); }
     },
   };
