@@ -16,12 +16,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Require published predecessor
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh release view prime-content-v2.9.13 >/dev/null
       - name: Construire 2.9.14 et la version precedente (2.9.13)
         shell: bash
         run: |
@@ -137,6 +131,14 @@ jobs:
           path.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           PY
           python3 native/audit_ota_guard.py
+      - name: Require published and activated predecessor before release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view prime-content-v2.9.13 >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/contents/updates/latest.json?ref=main" --jq .content | base64 -d > /tmp/active-predecessor.json
+          python3 -c 'import json; d=json.load(open("/tmp/active-predecessor.json")); assert d["version"]=="2.9.13" and d["version_code"]==29013'
       - name: Refuser le remplacement d'une archive deja publiee
         shell: bash
         env:
