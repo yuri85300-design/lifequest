@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29015,
-  "version": "2.9.15",
+  "version_code": 29016,
+  "version": "2.9.16",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.15/prime-content-v2.9.15.zip",
-  "sha256": "8d8c8564bf140308c66ee85a338a054e0d09ad13e9ed6312e82cdea92d5000e4",
-  "notes": "Deck Lab : mémoire persistante des champions, adversaires historiques et sélection anti-oubli. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.16/prime-content-v2.9.16.zip",
+  "sha256": "1bfb05444e163c4d473c0156fe5b37da262728f09bd6871fe72f692803bbc8db",
+  "notes": "GENESIS : création intégrale de decks, exploration des Légendes et couleurs, double validation. Moteur et sauvegardes conservés."
 }
