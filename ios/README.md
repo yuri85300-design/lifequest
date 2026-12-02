@@ -28,3 +28,6 @@ Même runtime du métagame que le candidat Android. La base publiée 2.9.12 rest
 
 ## Candidat iOS 2.9.15
 Même runtime Hall of Fame que le candidat Android. Le test WebKit exécute deux sessions consécutives, vérifie l'archive dans le stockage local puis les duels historiques. L'IPA est non signé. Pas de synchronisation entre appareils.
+
+## Candidat iOS 2.9.16
+Même runtime GENESIS que le candidat Android. Le test WebKit exécute la génération intégrale et sa validation, en plus des tests existants. L'IPA est non signé.

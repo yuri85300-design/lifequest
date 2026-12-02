@@ -190,6 +190,11 @@ final class PrimeController: UIViewController, WKNavigationDelegate, WKScriptMes
           await waitFor(()=>document.querySelector('#deckLabStatus')?.textContent?.includes('Métagame terminé'),300000);
           const hallText=document.querySelector('#deckLabReport')?.textContent||'';
           if(!hallText.includes('72 duels historiques')||!hallText.includes('12/12 paires conclues'))throw Error('historical replay missing');
+          step('genesis');
+          document.querySelector('#deckGenesisRun').click();
+          await waitFor(()=>document.querySelector('#deckLabStatus')?.textContent?.includes('GENESIS terminé'),300000);
+          const genesisText=document.querySelector('#deckLabReport')?.textContent||'';
+          if(!genesisText.includes('trios réalisables')||!genesisText.includes('Finaliste GENESIS')||!genesisText.includes('20/20 paires'))throw Error('genesis validation missing');
           step('campaign-hq');
           const hq = await window.StoryCinema283.ensureHQ();
           if(!hq || !window.StoryCinema283.isHQ()) {
