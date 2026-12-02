@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29036,
-  "version": "2.9.36",
+  "version_code": 29037,
+  "version": "2.9.37",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.36/prime-content-v2.9.36.zip",
-  "sha256": "acddba4d99bcc82caee0cebdddc5013f1cbacd6792bba52cc375bdd9d2907b41",
-  "notes": "ATHENA unifiée : CONVERGENCE, PARADOX, DARWIN et validation de composition. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.37/prime-content-v2.9.37.zip",
+  "sha256": "db574f8da3c67f03f7235265097b2a972dc4c8ba53c0841503cbca2ff87a81f0",
+  "notes": "ATHENA unifiée : AEGIS, résistance aux archétypes et styles adverses. Moteur et sauvegardes conservés."
 }
