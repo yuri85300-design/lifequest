@@ -200,6 +200,11 @@ final class PrimeController: UIViewController, WKNavigationDelegate, WKScriptMes
           await waitFor(()=>document.querySelector('#deckLabStatus')?.textContent?.includes('OMEGA terminé'),300000);
           const omegaText=document.querySelector('#deckLabReport')?.textContent||'';
           if(!omegaText.includes('11175 paires examinées')||!omegaText.includes('Quatre configurations')||!omegaText.includes('20/20 groupes comparables'))throw Error('omega validation missing');
+          step('singularity');
+          document.querySelector('#deckSingularityRun').click();
+          await waitFor(()=>document.querySelector('#deckLabStatus')?.textContent?.includes('SINGULARITY terminé'),360000);
+          const singularityText=document.querySelector('#deckLabReport')?.textContent||'';
+          if(!singularityText.includes('Contribution de chaque maillon')||!singularityText.includes('Ordre de jeu observé')||!singularityText.includes('20/20 groupes comparables'))throw Error('singularity validation missing');
           step('campaign-hq');
           const hq = await window.StoryCinema283.ensureHQ();
           if(!hq || !window.StoryCinema283.isHQ()) {
