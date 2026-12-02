@@ -1,0 +1,12 @@
+# PRIME 2.9.31 — ATHENA MORPHEUS et galerie des decks
+
+## MORPHEUS
+Experimental laboratory candidate, not an automatic change to solo or NIGHTMARE. Context-weighted mixtures over five existing strategic profiles; deterministic independent policy RNG for reproducible experiments. A selected profile nominates a different legal action type; paired ORACLE forecasts compare it to the ordinary NEXUS move in two common sampled worlds. At most one comparison per turn, three per duel, twelve additional branches. Both deltas above .025 and mean above .06 permit a change; a near-equivalent alternative (both deltas >= -.015 and mean >= 0) may be chosen with probability .5 outside critical contexts. These are tactical estimates, not a proof of equivalent true value. This version does not implement a dedicated multi-turn bait/deception planner. The observer estimates next main-action type from public-context counts with decay, and the adaptive test opponent selects a counter-profile accordingly. No opponent hidden card identities enter the observer. ORACLE retains its existing sampled-world limitations.
+
+Two disjoint paired series, 10 scenarios per series in quick mode, 20 in deep mode: base and mixture face the same adaptive opponent protocol. Require complete outcomes, nonnegative score delta, lower top-1 observer accuracy and higher observer Brier loss in both series, and at least one actual change. Lower predictability is relative to this particular observer, not universal. ATHENA's existing independent selection and promotion gates remain mandatory; no guarantee of stronger play. No persistent opponent dossier added.
+
+## Mes decks
+Read-only gallery with the active deck expanded and other decks expandable on demand. All distinct Legends and main-deck cards are displayed as their existing card art, grouped by section, with quantities, names and detail view on tap. Existing image resolver reused (personal photo, local French scan, cached or available remote art); text fallback when missing. Images lazy-load, thumbnails retain aspect ratio, no deck edits or save migrations. Existing editor, equipment and search preserved.
+
+## Checks
+Runtime JS syntax and exact extracted engine comparison; dedicated browser suite for the adaptive duel, observer, branch budget, deck gallery counts, detail view, lazy expansion and unchanged deck. Extended ATHENA integration suite, prior regression tests retained. OTA requires CI and manifest guard; no unverified publication claims.
