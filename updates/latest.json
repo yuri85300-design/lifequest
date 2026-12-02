@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29038,
-  "version": "2.9.38",
+  "version_code": 29039,
+  "version": "2.9.39",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.38/prime-content-v2.9.38.zip",
-  "sha256": "edcce32c36bd208fa9a26175e8cdc55aafeaecb3f519ea67198050f5495826fb",
-  "notes": "ATHENA centre de commande unique : HYDRA et évolution hostile. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.39/prime-content-v2.9.39.zip",
+  "sha256": "171a50e6f2a2d247332db6a79732808ad0f36ad135f4ac841f0a5c4ffc8e00c8",
+  "notes": "ATHENA EVOLUTION : optimisation des cartes seules et lignée persistante. Moteur et sauvegardes conservés."
 }
