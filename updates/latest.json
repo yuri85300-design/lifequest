@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29023,
-  "version": "2.9.23",
+  "version_code": 29024,
+  "version": "2.9.24",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.23/prime-content-v2.9.23.zip",
-  "sha256": "e13436febab764ffbb822000c2808aecf75ad08ddbf95925c4b1e5b7efdc6970",
-  "notes": "ATHENA : métacognition, incertitude, contrôle des erreurs et allocation adaptative. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.24/prime-content-v2.9.24.zip",
+  "sha256": "6a39380d833f1b4b2e241c68611494c29ac678d50ecab12840e1bde23161e475",
+  "notes": "ATHENA NEMESIS : diagnostic des défaites, remplacements ciblés et allocation adaptative. Moteur et sauvegardes conservés."
 }
