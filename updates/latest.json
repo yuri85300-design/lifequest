@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29029,
-  "version": "2.9.29",
+  "version_code": 29030,
+  "version": "2.9.30",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.29/prime-content-v2.9.29.zip",
-  "sha256": "ec74048eaaa560752133a72c6a94c091a19c38003a3c548d2c657d8b4ccf845e",
-  "notes": "ATHENA CHRONOS : apprentissage contrefactuel après les duels et vérification des hypothèses sur de nouvelles parties. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.30/prime-content-v2.9.30.zip",
+  "sha256": "4fcd09da4a3190deb1c57c50182f0a23c4d7ed8f52c3da00467a54899a6ef18e",
+  "notes": "ATHENA CASSANDRA : inférence probabiliste des styles adverses et anticipation vérifiée. Moteur et sauvegardes conservés."
 }
