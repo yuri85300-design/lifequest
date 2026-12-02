@@ -181,6 +181,15 @@ final class PrimeController: UIViewController, WKNavigationDelegate, WKScriptMes
           await waitFor(()=>document.querySelector('#deckLabStatus')?.textContent?.includes('Métagame terminé'),240000);
           const metaText=document.querySelector('#deckLabReport')?.textContent||'';
           if(!metaText.includes('ligue directe')||!metaText.includes('Finaliste figé')||!metaText.includes('20/20 paires'))throw Error('metagame validation missing');
+          step('hall-of-fame');
+          const hallCount=document.querySelector('#deckHallCount')?.textContent||'';
+          const saved=JSON.parse(localStorage.getItem('septgigs.deckMetaHallV1')||'null');
+          if(!saved||saved.schema!==1||saved.entries.length<6||!hallCount.includes('champions distincts'))throw Error('hall persistence missing');
+          setValue('#deckLabSeed','1');
+          document.querySelector('#deckMetaRun').click();
+          await waitFor(()=>document.querySelector('#deckLabStatus')?.textContent?.includes('Métagame terminé'),300000);
+          const hallText=document.querySelector('#deckLabReport')?.textContent||'';
+          if(!hallText.includes('72 duels historiques')||!hallText.includes('12/12 paires conclues'))throw Error('historical replay missing');
           step('campaign-hq');
           const hq = await window.StoryCinema283.ensureHQ();
           if(!hq || !window.StoryCinema283.isHQ()) {

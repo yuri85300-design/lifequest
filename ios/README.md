@@ -25,3 +25,6 @@ Même moteur et même runtime que le candidat Android 2.9.13. Validation de la b
 
 ## Candidat iOS 2.9.14
 Même runtime du métagame que le candidat Android. La base publiée 2.9.12 reste la référence d'intégrité du moteur. WebKit doit exécuter une génération complète de métagame, puis une double validation courte, en plus des tests existants. L'IPA est non signé.
+
+## Candidat iOS 2.9.15
+Même runtime Hall of Fame que le candidat Android. Le test WebKit exécute deux sessions consécutives, vérifie l'archive dans le stockage local puis les duels historiques. L'IPA est non signé. Pas de synchronisation entre appareils.

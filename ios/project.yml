@@ -5,8 +5,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.9.14"
-    CURRENT_PROJECT_VERSION: "29014"
+    MARKETING_VERSION: "2.9.15"
+    CURRENT_PROJECT_VERSION: "29015"
 targets:
   PrimeIOS:
     type: application
