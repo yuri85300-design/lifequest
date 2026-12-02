@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29039,
-  "version": "2.9.39",
+  "version_code": 29040,
+  "version": "2.9.40",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.39/prime-content-v2.9.39.zip",
-  "sha256": "171a50e6f2a2d247332db6a79732808ad0f36ad135f4ac841f0a5c4ffc8e00c8",
-  "notes": "ATHENA EVOLUTION : optimisation des cartes seules et lignée persistante. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.40/prime-content-v2.9.40.zip",
+  "sha256": "502b4fc721b729c23b0069e8ab59cadfd718cb363facfd5bd9322ae3b8cd55d5",
+  "notes": "ATHENA TRANSCENDENCE : diversification des decks, mémoire et recherche anti-stagnation. Moteur et sauvegardes conservés."
 }
