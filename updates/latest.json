@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29021,
-  "version": "2.9.21",
+  "version_code": 29022,
+  "version": "2.9.22",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.21/prime-content-v2.9.21.zip",
-  "sha256": "e2088736b905c3e6d346521585df39085f1df705de82899641cba1f4a1f2f3d8",
-  "notes": "PROMETHEUS : apprentissage borné de l’évaluation, prévisions et observations, validation indépendante. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.22/prime-content-v2.9.22.zip",
+  "sha256": "e1424ccccfdea8fb055b24a83d7b7b86e8f856130395ea74a18d59c35e329c98",
+  "notes": "ATHENA : orchestration intégrale du laboratoire, optimisation du deck et calcul adaptatif. Moteur et sauvegardes conservés."
 }
