@@ -8453,7 +8453,7 @@ const Athena=(()=>{
   return (gap<=1.5||critical)&&spent+6<=96?'quick':'none';
  }
  function policy(brain,c,seed,trace,stop){
-  const rules=c.rules||[],base=c.mode==='style'?DeckLab.specialist(c.style,brain):Nexus.policy(brain,rules);
+  const rules=c.rules||[],counter={...DeckLab.specialist('adaptive',brain),async mainAction(g,i,acts){const p=DeckLab.profileBrain('counter',brain,g,i);return DeckPlanAI.makePolicy(p.weights,p.plans,{noise:.06}).mainAction(g,i,acts);},async react(g,i,A,acts){const p=DeckLab.profileBrain('counter',brain,g,i);return DeckPlanAI.makePolicy(p.weights,p.plans,{noise:.06}).react(g,i,A,acts);}},base=c.mode==='style'?(c.style==='counter'?counter:DeckLab.specialist(c.style,brain)):Nexus.policy(brain,rules);
   if(c.mode!=='athena')return base;
   return {...base,async mainAction(g,i,acts){
    if(stop())throw Error('Analyse interrompue.');
@@ -8495,6 +8495,7 @@ const Athena=(()=>{
   const brain=Nexus.currentBrain(),base={deck:DeckLab.copy(deck),style:'adaptive',mode:'style',origin:'Original'},archive=DeckLab.Hall.read(),stages=[],pool=[],seen=new Set();
   const add=(d,origin,style='adaptive')=>{if(!eligible(d,owned))return false;const k=id(d)+'@'+styleFor(style);if(seen.has(k))return false;seen.add(k);pool.push({deck:DeckLab.copy(d),origin,style:styleFor(style),mode:'style'});return true;};
   add(base.deck,'Original');
+  for(const old of read().filter(x=>x?.schema===1&&x.deck===id(deck)&&JSON.stringify(x.brain)===JSON.stringify(brain)&&x.pooled?.n===2*x.first?.n&&gate(x.first,x.second,x.pooled,x.first.n,x.historical)).slice(0,2))add(old.winner?.deck,'Mémoire ATHENA',old.winner?.style);
   let done=0;
   const check=()=>{if(stop())throw Error('Analyse interrompue.');if(done>=cfg.budget)throw Error('Budget ATHENA atteint : aucune promotion.');};
   const tick=(label)=>{done++;progress(done,cfg.budget,label);};
@@ -8519,14 +8520,25 @@ const Athena=(()=>{
   for(const c of pool){const rows=await batch(c,screen,'ATHENA · comparaison '+c.origin);rank.push({...c,score:score(rows)});}
   rank.sort((a,b)=>(b.score??-1)-(a.score??-1)||Number(b.origin==='Original')-Number(a.origin==='Original'));
   const leader=rank.find(x=>x.score!==null);if(!leader)return {done,stages,ranking:rank,winner:null,reason:'Aucun candidat entièrement évalué.',saved:false};
-  const nex=await stage('NEXUS',(p,q)=>Nexus.run(leader.deck,{generations:cfg.generations,validationGames:cfg.module,seed:(seed+89)%1000000,progress:p,stop:q,persist:false}));
-  const rules=nex.accepted?nex.genome:(Nexus.read(leader.deck,brain)?.genome||[]);
-  const prom=await stage('PROMETHEUS',(p,q)=>Prometheus.run(leader.deck,{volume:cfg.prom,seed:(seed+107)%1000000,progress:p,stop:q,persist:false,rulesOverride:rules}));
-  const model=prom.accepted?prom.weights:(Prometheus.read(Prometheus.fingerprint(leader.deck,brain,rules))?.weights||null);
-  const finalists=[{...leader,mode:'style'},{...leader,origin:leader.origin+' + NEXUS',mode:'nexus',rules},{...leader,origin:leader.origin+' + ATHENA / ORACLE',mode:'athena',rules,model}];
-  // Fixed ORACLE is also a candidate via its adaptive allocation; actual projection engine is invoked by policy().
+  const alternate=rank.find(x=>x.score!==null&&id(x.deck)!==id(leader.deck)),leaders=[leader,...(alternate?[alternate]:[])];
+  const finalists=[base],learning=[];
+  const finalistKeys=new Set([id(base.deck)+'@style@adaptive']);
+  const addFinal=c=>{const k=id(c.deck)+'@'+c.mode+'@'+(c.mode==='style'?c.style:JSON.stringify([c.rules,c.model||null]));if(!finalistKeys.has(k)){finalistKeys.add(k);finalists.push(c);}};
+  for(let j=0;j<leaders.length;j++){
+   const lead=leaders[j],suffix=j?' · alternative':' · tête';
+   const nex=await stage('NEXUS'+suffix,(p,q)=>Nexus.run(lead.deck,{generations:cfg.generations,validationGames:cfg.module,seed:(seed+89+j*131)%1000000,progress:p,stop:q,persist:false}));
+   const rules=nex.accepted?nex.genome:(Nexus.read(lead.deck,brain)?.genome||[]);
+   const prom=await stage('PROMETHEUS'+suffix,(p,q)=>Prometheus.run(lead.deck,{volume:cfg.prom,seed:(seed+107+j*131)%1000000,progress:p,stop:q,persist:false,rulesOverride:rules}));
+   const model=prom.accepted?prom.weights:(Prometheus.read(Prometheus.fingerprint(lead.deck,brain,rules))?.weights||null);
+   const meta={nexus:{accepted:nex.accepted,used:rules.length},prometheus:{accepted:prom.accepted,used:!!model}};
+   learning.push({origin:lead.origin,deck:lead.deck.name,...meta});
+   addFinal({...lead,mode:'style',learning:meta});
+   addFinal({...lead,origin:lead.origin+' + NEXUS',mode:'nexus',rules,learning:meta});
+   addFinal({...lead,origin:lead.origin+' + ATHENA / ORACLE',mode:'athena',rules,model,learning:meta});
+  }
   const ss=schedule(20,seed,1),policyRank=[];
-  for(const c of finalists){const rows=await batch(c,ss,'ATHENA · sélection du pilotage '+c.mode);policyRank.push({...c,score:score(rows)});}
+  const telemetry=rows=>rows.reduce((t,x)=>{for(const k of Object.keys(t))t[k]+=x.trace?.[k]||0;return t;},{decisions:0,quick:0,deep:0,none:0,branches:0,failures:0,changed:0});
+  for(const c of finalists){const rows=await batch(c,ss,'ATHENA · sélection du pilotage '+c.mode);const compute=telemetry(rows);policyRank.push({...c,score:compute.failures?null:score(rows),compute});}
   policyRank.sort((a,b)=>(b.score??-1)-(a.score??-1));
   const winner=policyRank.find(x=>x.score!==null);
   if(!winner)return {done,stages,ranking:rank,policyRank,winner:null,saved:false,reason:'Aucun pilotage complet.'};
@@ -8536,9 +8548,9 @@ const Athena=(()=>{
   const history=DeckLab.Hall.sample(archive.entries,seed),histSS=[],enemies=[];
   for(let j=0;j<history.length;j++)for(let k=0;k<2;k++)for(const seat of [0,1]){histSS.push({key:history[j].family,seed:(-700000000+seed*32+j*4+k)|0,seat,policy:history[j].style});enemies.push(history[j]);}
   let historical=null;if(histSS.length){const h1=await batch(base,histSS,'Hall · original',enemies),h2=await batch(winner,histSS,'Hall · finaliste',enemies);historical={...DeckLab.compare(h1,h2,histSS),expected:histSS.length};}
-  const compute=b.concat(d).reduce((t,x)=>{for(const k of Object.keys(t))t[k]+=x.trace?.[k]||0;return t;},{decisions:0,quick:0,deep:0,none:0,branches:0,failures:0,changed:0});
+  const compute=telemetry(b.concat(d)),screenCompute=policyRank.reduce((t,x)=>{for(const k of Object.keys(t))t[k]+=x.compute[k];return t;},{decisions:0,quick:0,deep:0,none:0,branches:0,failures:0,changed:0});
   const accepted=gate(first,second,pooled,cfg.final,historical)&&compute.failures===0&&archive.status==='ok';
-  const result={profile,seed,done,stages,ranking:rank,policyRank,winner,changes:changes(deck,winner.deck),first,second,pooled,historical,compute,nexus:{accepted:nex.accepted,used:rules.length},prometheus:{accepted:prom.accepted,used:!!model},accepted,saved:false,archiveStatus:archive.status};
+  const result={profile,seed,done,stages,ranking:rank,policyRank,winner,changes:changes(deck,winner.deck),first,second,pooled,historical,compute,screenCompute,learning,nexus:{accepted:!!winner.learning?.nexus.accepted,used:winner.mode==='style'?0:winner.rules?.length||0},prometheus:{accepted:!!winner.learning?.prometheus.accepted,used:winner.mode==='athena'&&!!winner.model},accepted,saved:false,archiveStatus:archive.status};
   check();if(persist&&accepted)result.saved=store.set(key,[{schema:1,brain,deck:id(deck),seed,winner:copy(winner),first,second,pooled,historical},...read()].slice(0,16));
   return result;
  }
@@ -8592,7 +8604,7 @@ function deckLabScreen(key,focus='all'){
    const data=await Athena.run(deck,{profile:athenaProfile.value,seed:Number(seed.value),owned,stop:()=>cancelled||!panel.isConnected,progress:(n,max,label)=>{if(!panel.isConnected)return;progress.max=max;progress.value=n;status.textContent=n+' duels · '+label;}});
    if(cancelled||!panel.isConnected)return;
    const cn=id=>esc(cardName(CARDS[id])),cards=xs=>xs.map(cn).join(' · ')||'Aucune';
-   report.innerHTML='<section class="prime-advisor"><h4>ATHENA · rapport intégré</h4>'+data.stages.map(x=>'<p>'+esc(x.name)+' · '+x.duels+' duels · '+x.candidates+' nouveaux candidats'+(x.detail?' · '+esc(x.detail):'')+'</p>').join('')+(data.winner?'<h4>Configuration finaliste</h4><p>'+esc(data.winner.origin)+' · '+esc(data.winner.style)+'</p><p>Cartes retirées : '+cards(data.changes.removed)+'</p><p>Cartes ajoutées : '+cards(data.changes.added)+'</p><p>Légendes retirées : '+cards(data.changes.legendsRemoved)+'</p><p>Légendes ajoutées : '+cards(data.changes.legendsAdded)+'</p><p>Validation A : '+delta(data.first.delta)+' · '+data.first.n+' paires</p><p>Validation B : '+delta(data.second.delta)+' · '+data.second.n+' paires</p><p>Score groupé : '+pct(data.pooled.base.score)+' → '+pct(data.pooled.variant.score)+' · '+delta(data.pooled.delta)+' · borne '+delta(data.pooled.lower)+'</p><p>Hall of Fame : '+(data.historical?delta(data.historical.delta)+' · '+data.historical.n+' paires':'aucun ancien champion disponible')+'</p><p>Calcul adaptatif final : '+data.compute.quick+' rapides · '+data.compute.deep+' profondes · '+data.compute.none+' sans projection · '+data.compute.branches+' branches · '+data.compute.failures+' erreurs.</p><p>NEXUS : '+data.nexus.used+' règles · PROMETHEUS : '+(data.prometheus.used?'correction validée utilisée':'évaluation initiale')+'</p><b>'+(data.accepted?'Gain robuste démontré dans ce protocole':'Gain robuste non démontré : original conservé')+'</b><p>Les conseils sont expérimentaux. La copie de cartes ne transporte pas le pilotage ATHENA en solo.</p><button class="btn ghost" id="deckAthenaCopy">Créer une copie du deck finaliste</button>':'<p>'+esc(data.reason||'Aucun finaliste')+'</p>')+'<button class="btn ghost" id="deckAthenaExport">Exporter le rapport ATHENA</button></section>';
+   report.innerHTML='<section class="prime-advisor"><h4>ATHENA · rapport intégré</h4>'+data.stages.map(x=>'<p>'+esc(x.name)+' · '+x.duels+' duels · '+x.candidates+' nouveaux candidats'+(x.detail?' · '+esc(x.detail):'')+'</p>').join('')+(data.winner?'<h4>Configuration finaliste</h4><p>'+esc(data.winner.origin)+' · '+esc(data.winner.style)+'</p><p>Cartes retirées : '+cards(data.changes.removed)+'</p><p>Cartes ajoutées : '+cards(data.changes.added)+'</p><p>Légendes retirées : '+cards(data.changes.legendsRemoved)+'</p><p>Légendes ajoutées : '+cards(data.changes.legendsAdded)+'</p><p>Validation A : '+delta(data.first.delta)+' · '+data.first.n+' paires</p><p>Validation B : '+delta(data.second.delta)+' · '+data.second.n+' paires</p><p>Score groupé : '+pct(data.pooled.base.score)+' → '+pct(data.pooled.variant.score)+' · '+delta(data.pooled.delta)+' · borne '+delta(data.pooled.lower)+'</p><p>Hall of Fame : '+(data.historical?delta(data.historical.delta)+' · '+data.historical.n+' paires':'aucun ancien champion disponible')+'</p><p>Calcul de sélection : '+data.screenCompute.branches+' branches · '+data.screenCompute.changed+' décisions changées.</p><p>Calcul adaptatif final : '+data.compute.quick+' rapides · '+data.compute.deep+' profondes · '+data.compute.none+' sans projection · '+data.compute.branches+' branches · '+data.compute.failures+' erreurs.</p><p>NEXUS : '+data.nexus.used+' règles · PROMETHEUS : '+(data.prometheus.used?'correction validée utilisée':'évaluation initiale')+'</p><b>'+(data.accepted?'Gain robuste démontré dans ce protocole':'Gain robuste non démontré : original conservé')+'</b><p>Les conseils sont expérimentaux. La copie de cartes ne transporte pas le pilotage ATHENA en solo.</p><button class="btn ghost" id="deckAthenaCopy">Créer une copie du deck finaliste</button>':'<p>'+esc(data.reason||'Aucun finaliste')+'</p>')+'<button class="btn ghost" id="deckAthenaExport">Exporter le rapport ATHENA</button></section>';
    panel.querySelector('#deckAthenaExport').onclick=()=>downloadPrimeJson('7gigs-athena.json',data);
    const btn=panel.querySelector('#deckAthenaCopy');if(btn)btn.onclick=()=>{const currentOwned=ownedBox.checked?CollectionAdvisor.clean(store.get('collectionV1',{}),CARDS):null;if(!Athena.eligible(data.winner.deck,currentOwned))return toast('Deck ou collection invalide');const k='athena-'+Date.now().toString(36);if(S.custom[k])return toast('Copie déjà créée');const d=DeckLab.copy(data.winner.deck);d.name='ATHENA · '+deck.name;const next={...S.custom,[k]:d};if(!store.set('decks',next))return toast('Stockage impossible');S.custom=next;btn.disabled=true;toast('Copie enregistrée, deck original conservé');};
    progress.max=Math.max(1,data.done);progress.value=data.done;status.textContent='ATHENA terminé · '+data.done+' duels.';
