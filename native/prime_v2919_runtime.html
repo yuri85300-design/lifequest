@@ -8052,9 +8052,11 @@ const Nexus=(()=>{
   return {...base,async mainAction(g,i,acts){
    if(!acts.length)return {type:'end'};
    // Score only supplied legal actions. Same RNG consumption as the reference for paired comparisons.
-   let original=null,chosen=null,raw=-Infinity,modified=-Infinity;
+   const end=acts.find(a=>a.type==='end')||null;
+   let original=end,chosen=end,raw=end ? .1 : -Infinity,modified=end ? .1+adjustment(g,i,end,rules) : -Infinity;
    for(const a of acts){
     const value=DeckPlanAI.score(g,i,a,brain.weights,brain.plans)+(g.rand()-.5)*.06;
+    if(a===end)continue; // consume the reference RNG draw; its end threshold is fixed at .1.
     const score=value+adjustment(g,i,a,rules);
     if(value>raw){raw=value;original=a;}
     if(score>modified){modified=score;chosen=a;}
@@ -8101,7 +8103,7 @@ const Nexus=(()=>{
   }catch(e){return {status:'error',error:String(e?.message||e),trace};}
  }
  const book=()=>{const v=store.get(key,[]);return Array.isArray(v)?v:[];};
- const accepted=(a,b,p,n)=>a?.n===n&&b?.n===n&&p?.n===2*n&&a.clusters===n/2&&b.clusters===n/2&&p.clusters===n&&a.delta>0&&b.delta>0&&p.lower>0;
+ const accepted=(a,b,p,n)=>a?.n===n&&b?.n===n&&p?.n===2*n&&a.clusters===n/2&&b.clusters===n/2&&p.clusters===n&&[a.delta,b.delta,p.delta,p.lower].every(Number.isFinite)&&a.delta>0&&b.delta>0&&p.delta>0&&p.lower>0&&p.lower<=p.delta;
  function read(deck,brain=currentBrain()){
   const x=book().find(x=>x?.deck===sig(deck)&&x.brain===fingerprint(brain));
   return x&&x.schema===version&&valid(x.genome)&&[10,40,100,1000].includes(x.n)&&accepted(x.first,x.second,x.pooled,x.n)?copy(x):null;
@@ -8130,10 +8132,19 @@ const Nexus=(()=>{
    for(let j=0;j<population.length;j++){
     const genome=population[j],rows=await batch(genome,ss,'NEXUS · génération '+(gen+1)+' · stratégie '+(j+1)+'/5'),complete=rows.filter(x=>x.status==='complete');
     const changed=rows.reduce((n,x)=>n+(x.trace?.changed||0),0);
-    ranking.push({genome,n:complete.length,score:complete.length?complete.reduce((n,x)=>n+x.score,0)/complete.length:null,changed,errors:rows.filter(x=>x.status==='error').length,incomplete:rows.filter(x=>x.status==='incomplete').length});
+    const counts={};for(const row of complete)for(const [k,v] of Object.entries(row.trace.actions))counts[k]=(counts[k]||0)+v;
+    const count=Object.values(counts).reduce((a,b)=>a+b,0),behavior=Object.fromEntries(Object.entries(counts).map(([k,v])=>[k,v/Math.max(1,count)]));
+    ranking.push({genome,n:complete.length,score:complete.length?complete.reduce((n,x)=>n+x.score,0)/complete.length:null,changed,behavior,errors:rows.filter(x=>x.status==='error').length,incomplete:rows.filter(x=>x.status==='incomplete').length});
    }
    ranking.sort((a,b)=>(b.n===training?b.score:-1)-(a.n===training?a.score:-1)||a.genome.length-b.genome.length);
-   const eligible=ranking.filter(x=>x.n===training);if(eligible.length){leader=copy(eligible[0].genome);parents=eligible.slice(0,2).map(x=>copy(x.genome));winner=eligible[0];}
+   const eligible=ranking.filter(x=>x.n===training);if(eligible.length){
+    const best=eligible[0];leader=copy(best.genome);winner=best;
+    const distance=x=>Object.keys({...best.behavior,...x.behavior}).reduce((n,k)=>n+Math.abs((best.behavior[k]||0)-(x.behavior[k]||0)),0)/2;
+    // Keep an alternate behavior niche even if it is not the top scorer; never use this for final promotion.
+    const alternate=eligible.slice(1).filter(x=>JSON.stringify(x.genome)!==JSON.stringify(best.genome)&&x.changed>0).sort((a,b)=>(b.score+.4*distance(b))-(a.score+.4*distance(a)))[0];
+    parents=[copy(best.genome),...(alternate?[copy(alternate.genome)]:[])];
+    best.noveltyParent=alternate?distance(alternate):null;
+   }
    else winner=null;
    history.push({gen:gen+1,ranking});
   }
