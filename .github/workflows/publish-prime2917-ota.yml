@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/publish-prime2917-ota.yml'
+      - 'native/prime_v2917_runtime.html'
+      - 'native/deck_omega_2917.test.cjs'
 permissions:
   contents: write
 concurrency:
