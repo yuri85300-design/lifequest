@@ -34,3 +34,5 @@ Même runtime GENESIS que le candidat Android. Le test WebKit exécute la géné
 
 ## Candidat iOS 2.9.17
 Même runtime OMEGA que le candidat Android. Le test WebKit exécute la découverte de combos et les quatre bras expérimentaux, en plus des tests existants. L'IPA est non signé.
+
+Correctif OMEGA : les remplacements témoins privilégient les alternatives sans lien heuristique, sans bloquer les comparaisons légales de cartes lorsque le lien subsiste.

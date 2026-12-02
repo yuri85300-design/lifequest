@@ -19,7 +19,7 @@ const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto('http://127.0.0.1:'+server.address().port+'/index.html',{waitUntil:'domcontentloaded'});
  const before=await page.evaluate(()=>window.__omegaAudit.snapshot()),p=await page.evaluate(()=>window.__omegaAudit.probe());
- assert.equal(p.cards,150);assert.equal(p.scanned,11175);assert(p.hypotheses>0&&p.known&&p.legal&&p.absence&&p.stopped);assert.equal(p.test,100);assert.equal(p.missing,false);
+ assert.equal(p.cards,150);assert.equal(p.scanned,11175);assert(p.hypotheses>0,'effect hypotheses');assert(p.known,'Mantis Blades / Swordwise hypothesis');assert(p.legal,'four legal matched decks');assert(p.absence,'removed cards absent');assert(p.stopped,'cancellation');assert.equal(p.test,100);assert.equal(p.missing,false);
  assert(p.d.winner&&p.d.first.complete&&p.d.second.complete);assert.equal(p.d.pooled.n,20);
  await page.locator('.hub-shortcut[data-nav="decklab"]').click();await page.locator('#deckLabGenerations').selectOption('1');await page.locator('#deckLabVolume').selectOption('10');await page.locator('#deckOmegaRun').click();await page.locator('#deckLabStatus').filter({hasText:'OMEGA terminé'}).waitFor({timeout:300000});
  const report=await page.locator('#deckLabReport').innerText();assert.match(report,/11175 paires examinées/);assert.match(report,/Quatre configurations/);assert.match(report,/20\/20 groupes comparables/);

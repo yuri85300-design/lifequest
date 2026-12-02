@@ -7755,8 +7755,10 @@ const DeckLab=(()=>{
   // The same replacements are used in each arm. No combo component survives in its removed arm.
   function arms(deck,ids,owned=null){
    const [a,b]=ids,excluded=new Set(ids);
-   for(const ra of replacements(deck,a,owned,excluded).slice(0,8))for(const rb of replacements(deck,b,owned,new Set([...excluded,ra.id])).slice(0,8)){
-    if(direction(ra,CARDS[b]).some(x=>x.kind===direction(CARDS[a],CARDS[b])[0]?.kind))continue;
+   const kind=direction(CARDS[a],CARDS[b])[0]?.kind||direction(CARDS[b],CARDS[a])[0]?.kind;
+   const overlap=(x,y)=>[...direction(x,y),...direction(y,x)].some(e=>e.kind===kind)?1:0;
+   const alternatives=replacements(deck,a,owned,excluded).slice(0,8).sort((x,y)=>overlap(x,CARDS[b])-overlap(y,CARDS[b]));
+   for(const ra of alternatives)for(const rb of replacements(deck,b,owned,new Set([...excluded,ra.id])).slice(0,8).sort((x,y)=>overlap(CARDS[a],x)-overlap(CARDS[a],y))){
     const onlyA=replaceCard(deck,b,rb.id),onlyB=replaceCard(deck,a,ra.id),neither=replaceCard(onlyB,b,rb.id);
     if([onlyA,onlyB,neither].every(d=>!validateDeck(d).length&&Genesis.inventoryOK(d,owned)))
      return {both:copy(deck),onlyA,onlyB,neither,replacements:[ra.id,rb.id]};
@@ -7775,7 +7777,7 @@ const DeckLab=(()=>{
     if(!deck)continue;
     for(const id of pair.ids){
      if(CARDS[id].type==='Legend')continue;
-     const target=Math.min(3,cap(id,owned));
+     const target=Math.min(2,cap(id,owned));
      while(count(deck,id)<target){
       const available=deck.main.filter(x=>!pair.ids.includes(x)).sort((x,y)=>(CARDS[x].type===CARDS[id].type?0:4)-(CARDS[y].type===CARDS[id].type?0:4)||Math.abs((CARDS[x].cost||0)-(CARDS[id].cost||0))-Math.abs((CARDS[y].cost||0)-(CARDS[id].cost||0))||cardRating(x)-cardRating(y));
       if(!available.length)break;
