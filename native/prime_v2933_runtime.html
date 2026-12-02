@@ -9305,7 +9305,7 @@ const Forge=(()=>{
   for(const p of graph.pairs)if(p.ids.every(id=>present.has(id)))for(const id of p.ids)strength.set(id,(strength.get(id)||0)+p.priority);
   const penalty=id=>signals.find(x=>x.id===id)?.suspicion||0;
   const eligible=id=>{const c=CARDS[id];return c.type==='Legend'?deck.legends.includes(id):ram[c.color]>0&&(c.ram||0)<=ram[c.color]&&(!owned||Number(owned[id]||0)>0);};
-  const hypotheses=[...graph.pairs.map(p=>({...p,priority:p.priority})),...Object.values(paths.byLength).flat().map(p=>({...p,priority:p.priority+1}))].filter(p=>p.ids.every(eligible)&&p.ids.some(id=>has(deck,id)));
+  const hypotheses=[...graph.pairs.map(p=>({...p,ids:[p.links[0].source,p.links[0].target],priority:p.priority})),...Object.values(paths.byLength).flat().map(p=>({...p,priority:p.priority+1}))].filter(p=>p.ids.every(eligible)&&p.ids.some(id=>has(deck,id)));
   const existing=hypotheses.filter(p=>p.ids.every(id=>has(deck,id))).sort((a,b)=>b.priority-a.priority||a.ids.join('|').localeCompare(b.ids.join('|'))).slice(0,10);
   const work=[];
   for(const p of hypotheses){
