@@ -1,0 +1,57 @@
+name: PRIME iOS Safari PWA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios/prepare_pwa.py', 'ios/pwa_smoke.cjs', '.github/workflows/ios-web-pages.yml']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: prime-ios-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build verified web distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v=$(python3 -c 'import json;print(json.load(open("updates/latest.json"))["version"])')
+          mkdir -p /tmp/prime-assets
+          gh release download prime-v2.5.4 --pattern '7Gigs-PRIME-2.5.4.apk' --dir /tmp/prime-assets
+          gh release download "prime-content-v$v" --pattern "prime-content-v$v.zip" --dir /tmp/prime-assets
+          python3 ios/prepare_web.py --apk /tmp/prime-assets/7Gigs-PRIME-2.5.4.apk --published "/tmp/prime-assets/prime-content-v$v.zip" --out /tmp/prime-web
+          python3 ios/prepare_pwa.py /tmp/prime-web
+          node --check /tmp/prime-web/sw.js
+          node --check /tmp/prime-web/pwa.js
+      - name: Safari WebKit and offline smoke
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps webkit
+          node ios/pwa_smoke.cjs /tmp/prime-web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prime-ios-web
+          path: /tmp/prime-web
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/prime-web
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Deploy verified PWA
+        id: deployment
+        uses: actions/deploy-pages@v4
