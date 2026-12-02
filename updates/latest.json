@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29024,
-  "version": "2.9.24",
+  "version_code": 29025,
+  "version": "2.9.25",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.24/prime-content-v2.9.24.zip",
-  "sha256": "6a39380d833f1b4b2e241c68611494c29ac678d50ecab12840e1bde23161e475",
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.25/prime-content-v2.9.25.zip",
+  "sha256": "a9e9a058971825648f15ec5cb51a153fc430504a8f258a0e16aba024c57ad077",
   "notes": "ATHENA NEMESIS : diagnostic des défaites, remplacements ciblés et allocation adaptative. Moteur et sauvegardes conservés."
 }
