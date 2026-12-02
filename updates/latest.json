@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29028,
-  "version": "2.9.28",
+  "version_code": 29029,
+  "version": "2.9.29",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.28/prime-content-v2.9.28.zip",
-  "sha256": "dfce695324c36419c8650a9958d9f3ab7a3c95f3ed5da42d7e72035fa646a143",
-  "notes": "ATHENA MNEMOSYNE : mémoire stratégique persistante et calibrages contextuels réutilisables. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.29/prime-content-v2.9.29.zip",
+  "sha256": "ec74048eaaa560752133a72c6a94c091a19c38003a3c548d2c657d8b4ccf845e",
+  "notes": "ATHENA CHRONOS : apprentissage contrefactuel après les duels et vérification des hypothèses sur de nouvelles parties. Moteur et sauvegardes conservés."
 }
