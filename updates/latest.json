@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29016,
-  "version": "2.9.16",
+  "version_code": 29021,
+  "version": "2.9.21",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.16/prime-content-v2.9.16.zip",
-  "sha256": "1bfb05444e163c4d473c0156fe5b37da262728f09bd6871fe72f692803bbc8db",
-  "notes": "GENESIS : création intégrale de decks, exploration des Légendes et couleurs, double validation. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.21/prime-content-v2.9.21.zip",
+  "sha256": "e2088736b905c3e6d346521585df39085f1df705de82899641cba1f4a1f2f3d8",
+  "notes": "PROMETHEUS : apprentissage borné de l’évaluation, prévisions et observations, validation indépendante. Moteur et sauvegardes conservés."
 }
