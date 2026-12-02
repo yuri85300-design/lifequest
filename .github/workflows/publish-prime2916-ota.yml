@@ -1,0 +1,183 @@
+name: 'PRIME OTA 2.9.16 - GENESIS creation integrale'
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-prime2916-ota.yml'
+permissions:
+  contents: write
+concurrency:
+  group: prime2916-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire 2.9.16 et la version precedente (2.9.15)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 native/build_ota_content.py --source native/prime_v2916_runtime.html --version 2.9.16 --version-code 29016 --out /tmp/prime-ota
+          python3 native/build_ota_content.py --source native/prime_v2915_runtime.html --version 2.9.15 --version-code 29015 --out /tmp/prime-old
+      - name: Le moteur teste est exactement le moteur publie
+        shell: bash
+        run: |
+          set -euo pipefail
+          PRIME_RUNTIME=prime_v2916_runtime.html node native/extract_engine.cjs --check
+          cmp native/engine.js /tmp/prime-ota/engine.js
+          grep -Fq 'const tacticalFallback=(profile)=>DeckPlanAI.makePolicy(' /tmp/prime-ota/index.html
+          grep -Fq 'const a=await tacticalFallback(profile).mainAction(g,i,acts)' /tmp/prime-ota/index.html
+          grep -Fq 'const a=await tacticalFallback(profile).react(g,i,attack,acts)' /tmp/prime-ota/index.html
+          node native/tactical_league_296.test.cjs /tmp/prime-ota | tee /tmp/tactical-league.json
+          grep -Fq '"status": "PASS"' /tmp/tactical-league.json
+      - name: Version affichee unique
+        shell: bash
+        run: |
+          set -euo pipefail
+          node native/version_consistency_291.cjs native/prime_v2916_runtime.html 2.9.16 | tee /tmp/version.json
+          grep -Fq '"status": "PASS"' /tmp/version.json
+      - name: Effets en attente lisibles (mise en page et texte)
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node native/pending_effects_292.cjs /tmp/prime-ota index.html | tee /tmp/pending.json
+          grep -Fq '"status": "PASS"' /tmp/pending.json
+      - name: Laboratoire de deck - vrais duels et isolation des sauvegardes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmp /tmp/prime-old/engine.js /tmp/prime-ota/engine.js
+          node native/deck_lab_2910_regression.test.cjs /tmp/prime-ota | tee /tmp/deck-lab.json
+          grep -Fq '"status": "PASS"' /tmp/deck-lab.json
+          node native/deck_joint_2911.test.cjs /tmp/prime-ota | tee /tmp/deck-evidence.json
+          grep -Fq '"status": "PASS"' /tmp/deck-evidence.json
+          node native/deck_replication_2912.test.cjs /tmp/prime-ota | tee /tmp/deck-replication.json
+          grep -Fq '"status": "PASS"' /tmp/deck-replication.json
+          node native/deck_population_2913.test.cjs /tmp/prime-ota | tee /tmp/deck-population.json
+          grep -Fq '"status": "PASS"' /tmp/deck-population.json
+          node native/deck_metagame_2914.test.cjs /tmp/prime-ota | tee /tmp/deck-meta.json
+          grep -Fq '"status": "PASS"' /tmp/deck-meta.json
+          node native/deck_hall_2915.test.cjs /tmp/prime-ota | tee /tmp/deck-hall.json
+          grep -Fq '"status": "PASS"' /tmp/deck-hall.json
+          node native/deck_genesis_2916.test.cjs /tmp/prime-ota | tee /tmp/deck-genesis.json
+          grep -Fq '"status": "PASS"' /tmp/deck-genesis.json
+          node native/solo_styles_298.test.cjs /tmp/prime-ota | tee /tmp/solo-styles.json
+          grep -Fq '"status": "PASS"' /tmp/solo-styles.json
+          node native/competitive_evolution_299.test.cjs /tmp/prime-ota | tee /tmp/competitive-evolution.json
+          grep -Fq '"status": "PASS"' /tmp/competitive-evolution.json
+      - name: Regles des 150 cartes, mutations, chaos
+        shell: bash
+        run: |
+          set -euo pipefail
+          node native/semantic_oracle_runner.cjs | tee /tmp/oracles.txt
+          grep -Fq '"failed":0' /tmp/oracles.txt
+          node native/card_lifecycle_oracles.cjs
+          node native/semantic_mutation_audit.cjs
+          node native/nightmare_training_contract.cjs
+          PRIME_ENGINE_PATH=/tmp/prime-ota/engine.js node native/nightmare_forge_test.cjs | tee /tmp/forge.json
+          grep -Fq '"status": "PASS"' /tmp/forge.json
+          CHAOS_GAMES=3000 PRIME_ENGINE_PATH=/tmp/prime-ota/engine.js node native/audit_275_chaos.cjs | tee /tmp/chaos.json
+          grep -Fq '"status": "PASS"' /tmp/chaos.json
+      - name: Ressources HQ originales
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd updates/story-hq
+          echo 'aa34ac0094efc8125aff7279aeca6d6e7db5c9679f38d4b4de11967bbd2f455c  prime-story-hq-01.bin' | sha256sum -c -
+          echo '2a0713d7c04a436e53c8110a50f7fbfa23307ba4f790bef2c2f534c759933524  prime-story-hq-02.bin' | sha256sum -c -
+      - name: Navigateur, mise a jour sans perte, editeur, brouillons, collection
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright@1.56.1 axe-core@4.10.3
+          npx playwright install --with-deps chromium
+          node native/upgrade_data_291.cjs /tmp/prime-old /tmp/prime-ota | tee /tmp/upgrade.json
+          grep -Fq '"status": "PASS"' /tmp/upgrade.json
+          for t in deck_editor_276 deck_drafts_277 collection_layout_278; do
+            node native/$t.cjs /tmp/prime-ota index.html | tee /tmp/$t.json
+            grep -Fq '"status": "PASS"' /tmp/$t.json
+          done
+      - name: Campagne, 150 cartes en jeu, consequences, NOVICE et NOVICE RAGE
+        shell: bash
+        env:
+          NOVICE_TARGET_VERSION: '2.9.16'
+          RAGE_SEED: '278001'
+          RAGE_ACTIONS: '55'
+        run: |
+          set -euo pipefail
+          node native/story_campaign_285.test.cjs /tmp/prime-ota | tee /tmp/story.json
+          grep -Fq '"status": "PASS"' /tmp/story.json
+          node native/story_full_audit_285.cjs /tmp/prime-ota /tmp/story-full | tee /tmp/story-full.json
+          grep -Fq '"status": "PASS"' /tmp/story-full.json
+          node native/story_consequences_290.test.cjs /tmp/prime-ota updates/story-hq | tee /tmp/conseq.jsonl
+          grep -Fq '"status":"PASS"' /tmp/conseq.jsonl
+          node native/novice_qa_agent.cjs /tmp/prime-ota /tmp/novice
+          node native/novice_qa_rage.cjs /tmp/prime-ota /tmp/novice-rage
+      - name: Taille du paquet et manifeste compatible coque 2.5.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          assert Path('/tmp/prime-ota/index.html').stat().st_size<=2600000
+          assert Path('/tmp/prime-ota/ai-worker.js').stat().st_size<=2600000
+          path=Path('/tmp/prime-ota/latest.json')
+          m=json.loads(path.read_text(encoding='utf-8'))
+          assert m['version']=='2.9.16' and m['version_code']==29016
+          m['min_shell']=25004
+          m['notes']='GENESIS : création intégrale de decks, exploration des Légendes et couleurs, double validation. Moteur et sauvegardes conservés.'
+          path.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          PY
+          python3 native/audit_ota_guard.py
+      - name: Require published and activated predecessor before release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view prime-content-v2.9.15 >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/contents/updates/latest.json?ref=main" --jq .content | base64 -d > /tmp/active-predecessor.json
+          python3 -c 'import json; d=json.load(open("/tmp/active-predecessor.json")); assert d["version"]=="2.9.15" and d["version_code"]==29015'
+      - name: Refuser le remplacement d'une archive deja publiee
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view prime-content-v2.9.16 >/dev/null 2>&1; then
+            echo "Version deja publiee : utiliser une nouvelle version."
+            exit 1
+          fi
+      - name: Publier le contenu uniquement sur GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: prime-content-v2.9.16
+          name: PRIME - mise a jour sans APK - v2.9.16
+          prerelease: false
+          make_latest: false
+          body: "PRIME 2.9.16 : métagame coévolutif, duels directs et contre-stratégies. Moteur, sauvegardes et illustrations conservés."
+          files: /tmp/prime-ota/prime-content-v2.9.16.zip
+          fail_on_unmatched_files: true
+      - name: Verifier l'archive telechargee puis activer le manifeste (monotone)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 4 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/prime-content-v2.9.16/prime-content-v2.9.16.zip" -o /tmp/downloaded.zip
+          cmp /tmp/downloaded.zip /tmp/prime-ota/prime-content-v2.9.16.zip
+          python3 native/ota_manifest_guard.py --manifest /tmp/prime-ota/latest.json
+      - name: Conserver les preuves
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prime2916-publication
+          path: |
+            /tmp/prime-ota/latest.json
+            /tmp/*.json
+          if-no-files-found: warn
