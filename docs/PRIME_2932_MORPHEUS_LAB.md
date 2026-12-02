@@ -1,0 +1,9 @@
+# PRIME 2.9.32 — MORPHEUS accessible dans le laboratoire
+
+Le module « MORPHEUS · imprévisibilité stratégique » est accessible indépendamment d'ATHENA depuis Laboratoire de deck, pour le deck choisi et la série sélectionnée. Deux volumes : 40 ou 80 duels. Progression, annulation et export JSON du rapport. Les autres actions de recherche sont verrouillées pendant une exécution. Le rapport affiche scores, exactitude et Brier de l'observateur, changements de profil, mélanges admissibles, décisions modifiées, feintes candidates, projections et erreurs. Aucune modification du deck ni de ses sauvegardes ; aucune promotion automatique.
+
+## Feintes et modèles
+Les deux actions sont désormais comparées avec un adversaire prédictif (observateur des actions publiques) et avec un spécialiste fixe, à partir de la même déterminisation. L'observateur est copié dans chaque projection et mis à jour avec les actions simulées. Les résultats restent des évaluations à horizon deux tours, non des résultats de duel. Une feinte candidate exige un gain prédictif > .06, un gain fixe >= -.015 et une différence > .08. Le mélange probabiliste n'est admis qu'en situation non critique avec des écarts bornés. Trois comparaisons au maximum par duel, une par tour, 12 projections. L'action de référence est conservée lorsque la vérification échoue. Ce protocole ne constitue pas un plan de feinte multi-tour certifié, et les limites de déterminisation d'ORACLE subsistent. La qualification demeure relative à l'observateur de test et aux deux séries, sans garantie de supériorité.
+
+## Déploiement
+La galerie de la 2.9.31 reste incluse. Test navigateur dédié du module, de l'annulation, de l'isolation du deck, du rapport et des seuils. Les régressions existantes et la comparaison exacte du moteur sont maintenues. Le manifeste ne peut avancer qu'après validation du workflow OTA. Aucune activation forcée.
