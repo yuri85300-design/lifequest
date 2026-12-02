@@ -37,3 +37,5 @@ Même runtime OMEGA que le candidat Android. Le test WebKit exécute la découve
 
 ## Candidat iOS 2.9.18
 Même runtime SINGULARITY qu'Android. Le test WebKit exécute les chaînes de 3 à 5 cartes et leurs témoins, en plus des tests existants. L'IPA est non signé.
+
+Correctif OMEGA : les remplacements témoins privilégient les alternatives sans lien heuristique, sans bloquer les comparaisons légales de cartes lorsque le lien subsiste.
