@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29022,
-  "version": "2.9.22",
+  "version_code": 29023,
+  "version": "2.9.23",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.22/prime-content-v2.9.22.zip",
-  "sha256": "e1424ccccfdea8fb055b24a83d7b7b86e8f856130395ea74a18d59c35e329c98",
-  "notes": "ATHENA : orchestration intégrale du laboratoire, optimisation du deck et calcul adaptatif. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.23/prime-content-v2.9.23.zip",
+  "sha256": "e13436febab764ffbb822000c2808aecf75ad08ddbf95925c4b1e5b7efdc6970",
+  "notes": "ATHENA : métacognition, incertitude, contrôle des erreurs et allocation adaptative. Moteur et sauvegardes conservés."
 }
