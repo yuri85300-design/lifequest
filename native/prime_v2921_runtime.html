@@ -8243,13 +8243,13 @@ const Oracle=(()=>{
   return {action:chosen,rows,attempts,failures,changed:legalKey(chosen)!==legalKey(base)};
  }
  const trace=()=>({decisions:0,projected:0,changed:0,attempts:0,failures:0,turns:0,terminal:0,example:null});
- function policy(brain,rules,profile,seed,t,stop=()=>false){
+ function policy(brain,rules,profile,seed,t,stop=()=>false,model=null){
   const c=cfg(profile),base=Nexus.policy(brain,rules);
   return {...base,async mainAction(g,i,acts){
    if(stop())throw Error('Analyse interrompue.');
    const a=await base.mainAction(g,i,acts);t.decisions++;
    if(acts.length<2||t.projected>=c.decisions)return a;
-   const d=await decide(g,i,acts,brain,rules,a,profile,int(seed^Math.imul(t.decisions,104729)),stop);
+   const d=await decide(g,i,acts,brain,rules,a,profile,int(seed^Math.imul(t.decisions,104729)),stop,model);
    if(d.attempts){t.projected++;t.attempts+=d.attempts;t.failures+=d.failures;t.changed+=Number(d.changed);for(const row of d.rows){t.turns+=row.result?.turns||0;t.terminal+=row.result?.terminal||0;}
     if(d.changed&&!t.example)t.example={turn:g.s.turn,base:a.type,chosen:d.action.type,branches:d.rows.map(x=>({action:x.action.type,...x.result}))};
    }
@@ -8261,11 +8261,11 @@ const Oracle=(()=>{
   if(![10,20,40].includes(n)||!Number.isInteger(seed)||seed<0||seed>999999||![0,1].includes(phase))throw Error('Série ORACLE invalide');
   return Array.from({length:n},(_,i)=>{const j=Math.floor(i/2),r=j%DeckLab.rivals.length;return {key:DeckLab.rivals[r],seed:int(1700000000+seed*128+phase*32+j),seat:i%2,policy:styles[(r+Math.floor(j/5)+phase)%styles.length]};});
  }
- async function duel(deck,sc,brain,rules,profile,stop){
+ async function duel(deck,sc,brain,rules,profile,stop,model=null){
   const t=trace();
   try{
    const rival=PRESETS[sc.key];if(validateDeck(deck).length||!rival||validateDeck(rival).length)throw Error('Deck invalide');
-   const own=profile?policy(brain,rules,profile,sc.seed,t,stop):Nexus.policy(brain,rules),enemy=DeckLab.specialist(sc.policy,brain);
+   const own=profile?policy(brain,rules,profile,sc.seed,t,stop,model):Nexus.policy(brain,rules),enemy=DeckLab.specialist(sc.policy,brain);
    const decks=sc.seat?[DeckLab.copy(rival),DeckLab.copy(deck)]:[DeckLab.copy(deck),DeckLab.copy(rival)];
    const g=Game.create(decks,sc.seat?[enemy,own]:[own,enemy],{seed:sc.seed,hooks:{sim:false}});
    const r=await g.run(85);
@@ -8274,15 +8274,16 @@ const Oracle=(()=>{
    return {status:'complete',score:r.winner===-1?.5:r.winner===sc.seat?1:0,turn:g.s.turn,gap:g.P(sc.seat).gigs.length-g.P(1-sc.seat).gigs.length,trace:t};
   }catch(e){if(stop())throw e;return {status:'error',error:String(e?.message||e),trace:t};}
  }
- async function run(deck,{profile='quick',volume=10,seed=0,stop=()=>false,progress=()=>{}}={}){
+ async function run(deck,{profile='quick',volume=10,seed=0,stop=()=>false,progress=()=>{},usePrometheus=true}={}){
   const c=cfg(profile);if(validateDeck(deck).length)throw Error('Deck invalide');
   const s1=scenarios(volume,seed,0),s2=scenarios(volume,seed,1),brain=Nexus.currentBrain(),memory=Nexus.read(deck,brain),rules=memory?.genome||[];
+  const model=usePrometheus&&profile==='quick'?Prometheus.read(Prometheus.fingerprint(deck,brain,rules)):null;
   let done=0;const max=4*volume;
-  const batch=async(ss,p,label)=>{const rows=[];for(const sc of ss){if(stop())throw Error('Analyse interrompue.');rows.push(await duel(deck,sc,brain,rules,p,stop));progress(++done,max,label);await sleep(0);}return rows;};
+  const batch=async(ss,p,label)=>{const rows=[];for(const sc of ss){if(stop())throw Error('Analyse interrompue.');rows.push(await duel(deck,sc,brain,rules,p,stop,model?.weights||null));progress(++done,max,label);await sleep(0);}return rows;};
   const a=await batch(s1,null,'ORACLE A · NEXUS'),b=await batch(s1,profile,'ORACLE A · projection'),d=await batch(s2,null,'ORACLE B · NEXUS'),e=await batch(s2,profile,'ORACLE B · projection');
   if(stop())throw Error('Analyse interrompue.');
   const first=DeckLab.compare(a,b,s1),second=DeckLab.compare(d,e,s2),pooled=DeckLab.compare(a.concat(d),b.concat(e),s1.concat(s2)),telemetry=stats(b.concat(e));
-  return {profile,config:clone(c),seed,volume,done,memory:!!memory,first,second,pooled,telemetry,robust:Nexus.accepted(first,second,pooled,volume)};
+  return {profile,config:clone(c),seed,volume,done,memory:!!memory,prometheus:!!model,first,second,pooled,telemetry,robust:Nexus.accepted(first,second,pooled,volume)};
  }
  return {run,decide,future,randomize,policy,scenarios,summarize,trace};
 })();
@@ -8296,7 +8297,7 @@ const Prometheus=(()=>{
  const valid=w=>Array.isArray(w)&&w.length===labels.length&&w.every(x=>Number.isFinite(x)&&Math.abs(x)<=.65);
  const fingerprint=(d,b,r)=>JSON.stringify([PRETRAINED_BRAIN.rulesHash,d.legends.slice().sort(),d.main.slice().sort(),b.weights,b.plans,r]);
  const readBook=()=>{const v=store.get(key,[]);return Array.isArray(v)?v:[];};
- function read(id){const x=readBook().find(e=>e?.id===id&&e.schema===version&&valid(e.weights)&&e.accepted===true);return x?structuredClone(x):null;}
+ function read(id){const x=readBook().find(e=>e?.id===id&&e.schema===version&&valid(e.weights)&&e.accepted===true&&[10,20,40].includes(e.volume)&&e.pooled?.n===2*e.volume&&e.pooled?.clusters===e.volume&&Number.isFinite(e.pooled.lower)&&e.pooled.lower>0&&[e.errorsA,e.errorsB].every(v=>v?.before?.n>=20&&v.after?.n===v.before.n&&Number.isFinite(v.before.rmse)&&Number.isFinite(v.after.rmse)&&v.after.rmse<v.before.rmse));return x?structuredClone(x):null;}
  function features(g,i){
   const p=g.P(i),q=g.P(1-i),base=clamp(Math.tanh(window.evaluate(g,i,g.s.active)/90),-.95,.95);
   if(g.s.winner!=null)return {terminal:true,base:g.s.winner===i?1:g.s.winner===-1?0:-1,x:zeros()};
@@ -8381,6 +8382,21 @@ const Prometheus=(()=>{
   return Array.from({length:n},(_,i)=>{const j=Math.floor(i/2),r=j%DeckLab.rivals.length;return {key:DeckLab.rivals[r],seed:(-1800000000+seed*128+phase*32+j)|0,seat:i%2,policy:styles[(r+Math.floor(j/5)+phase)%styles.length]};});
  }
  const rowsOf=rs=>rs.filter(x=>x.status==='complete').flatMap(x=>x.trace.rows);
+ // Group mirrored seats together. Overlapping forecasts from a duel must not leak into its tuning fold.
+ function tune(duels,start){
+  const groups=[];for(let i=0;i<duels.length;i+=2){const a=duels[i],b=duels[i+1];if(a?.status==='complete'&&b?.status==='complete')groups.push([...a.trace.rows,...b.trace.rows]);}
+  const scales=[0,.125,.25,.5,1],blend=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+  if(groups.length<3||groups.some(x=>!x.length))return {weights:start.slice(),scale:0,folds:groups.length,scores:[]};
+  const sums=scales.map(()=>0),counts=scales.map(()=>0);
+  for(let i=0;i<groups.length;i++){
+   const training=groups.filter((_,j)=>j!==i).flat(),validation=groups[i],candidate=fit(training,start,8);
+   for(let j=0;j<scales.length;j++){const v=loss(validation,blend(start,candidate,scales[j]));sums[j]+=v.rmse*v.rmse*v.n;counts[j]+=v.n;}
+  }
+  const scores=scales.map((scale,i)=>({scale,n:counts[i],rmse:Math.sqrt(sums[i]/counts[i])}));
+  // Ties prefer less change. Require a small positive out-of-fold improvement before touching the model.
+  const best=scores.reduce((a,b)=>b.rmse<a.rmse-1e-6?b:a),scale=best.rmse<scores[0].rmse-.001?best.scale:0;
+  return {weights:blend(start,fit(groups.flat(),start,8),scale),scale,folds:groups.length,scores};
+ }
  function gate(first,second,pooled,n,errorsA,errorsB,trainN){
   return trainN>=40&&Nexus.accepted(first,second,pooled,n)&&[errorsA,errorsB].every(x=>x.before.n>=20&&x.after.n===x.before.n&&Number.isFinite(x.before.rmse)&&Number.isFinite(x.after.rmse)&&x.after.rmse<x.before.rmse);
  }
@@ -8396,7 +8412,7 @@ const Prometheus=(()=>{
   }
   let done=0;const max=5*volume;
   const batch=async(ss,w,label)=>{const out=[];for(const sc of ss){if(stop())throw Error('Analyse interrompue.');out.push(await duel(deck,sc,brain,rules,w,{stop}));progress(++done,max,label);await sleep(0);}return out;};
-  const train=await batch(training,reference,'PROMETHEUS · collecte'),rows=rowsOf(train),weights=fit(rows,reference,8);
+  const train=await batch(training,reference,'PROMETHEUS · collecte'),rows=rowsOf(train),tuning=tune(train,reference),weights=tuning.weights;
   const a=await batch(s1,reference,'Validation A · référence'),b=await batch(s1,weights,'Validation A · correction');
   const c=await batch(s2,reference,'Validation B · référence'),d=await batch(s2,weights,'Validation B · correction');
   if(stop())throw Error('Analyse interrompue.');
@@ -8404,14 +8420,14 @@ const Prometheus=(()=>{
   // Identical frozen observations from the reference trajectory, not the candidate's changed actions.
   const metrics=rs=>({before:loss(rs,reference),after:loss(rs,weights)});
   const errorsA=metrics(rowsOf(a)),errorsB=metrics(rowsOf(c)),accepted=train.every(x=>x.status==='complete')&&gate(first,second,pooled,volume,errorsA,errorsB,rows.length);
-  const result={seed,volume,done,training:metrics(rows),first,second,pooled,errorsA,errorsB,weights,reference,labels:labels.slice(),previous:!!old,accepted,saved:false,trainingComplete:train.filter(x=>x.status==='complete').length,observations:rows.slice(0,12).map(x=>({turn:x.turn,due:x.due,action:x.action,predicted:x.prediction,observed:x.observed,terminal:x.terminal}))};
+  const result={seed,volume,done,training:metrics(rows),tuning,first,second,pooled,errorsA,errorsB,weights,reference,labels:labels.slice(),previous:!!old,accepted,saved:false,trainingComplete:train.filter(x=>x.status==='complete').length,observations:rows.slice(0,12).map(x=>({turn:x.turn,due:x.due,action:x.action,predicted:x.prediction,observed:x.observed,terminal:x.terminal}))};
   if(accepted&&persist){
    const entry={id,schema:version,weights,accepted:true,seed,volume,errorsA,errorsB,pooled};
    result.saved=store.set(key,[entry,...readBook().filter(x=>x?.id!==id)].slice(0,32));
   }
   return result;
  }
- return {run,read,fingerprint,features,predict,value,fit,loss,rowsAt,schedule,gate,zeros,valid};
+ return {run,read,fingerprint,features,predict,value,fit,tune,loss,rowsAt,schedule,gate,zeros,valid};
 })();
 
 function deckLabScreen(key,focus='all'){
@@ -8458,7 +8474,7 @@ function deckLabScreen(key,focus='all'){
    const data=await Prometheus.run(deck,{volume:Number(promVolume.value),seed:Number(seed.value),stop:()=>cancelled||!panel.isConnected,progress:(n,max,label)=>{if(!panel.isConnected)return;progress.max=max;progress.value=n;status.textContent=n+'/'+max+' · '+label;}});
    if(cancelled||!panel.isConnected)return;
    const f=n=>Number.isFinite(n)?n.toFixed(3):'—',err=x=>x.before.n+' observations · erreur RMSE '+f(x.before.rmse)+' → '+f(x.after.rmse)+' · biais '+f(x.before.bias)+' → '+f(x.after.bias);
-   report.innerHTML='<section class="prime-advisor"><h4>PROMETHEUS · apprentissage de l’évaluation</h4><p>Collecte : '+data.trainingComplete+'/'+data.volume+' duels complets · '+err(data.training)+'</p><p>Prévisions figées A : '+err(data.errorsA)+'</p><p>Prévisions figées B : '+err(data.errorsB)+'</p><p>Score de duel A : '+delta(data.first.delta)+' · '+data.first.n+'/'+data.volume+' paires</p><p>Score de duel B : '+delta(data.second.delta)+' · '+data.second.n+'/'+data.volume+' paires</p><p>Gain groupé : '+delta(data.pooled.delta)+' · borne indicative '+delta(data.pooled.lower)+'</p><h4>Corrections apprises</h4>'+data.labels.map((x,i)=>'<p>'+esc(x)+' : '+f(data.reference[i])+' → '+f(data.weights[i])+'</p>').join('')+'<h4>Exemples de prévision / observation</h4>'+data.observations.map(x=>'<p>Tour '+x.turn+' · '+esc(x.action)+' · '+f(x.predicted)+' → '+f(x.observed)+(x.terminal?' · fin réelle':' · horizon '+x.due)+'</p>').join('')+'<b>'+(data.saved?'Correction validée et mémorisée':data.accepted?'Correction validée, stockage impossible':'Correction non validée : référence conservée')+'</b><p>Cible fixe : évaluation historique à l’horizon, ou résultat terminal. Pas une probabilité de victoire. Listes de decks connues, recherche bornée. Aucun changement de NIGHTMARE ou du moteur.</p><button class="btn ghost" id="deckPromExport">Exporter PROMETHEUS JSON</button></section>';
+   report.innerHTML='<section class="prime-advisor"><h4>PROMETHEUS · apprentissage de l’évaluation</h4><p>Collecte : '+data.trainingComplete+'/'+data.volume+' duels complets · '+err(data.training)+'</p><p>Réglage hors plis : '+data.tuning.folds+' groupes · amplitude '+f(data.tuning.scale)+' · '+data.tuning.scores.map(x=>f(x.scale)+': '+f(x.rmse)).join(' / ')+'</p><p>Prévisions figées A : '+err(data.errorsA)+'</p><p>Prévisions figées B : '+err(data.errorsB)+'</p><p>Score de duel A : '+delta(data.first.delta)+' · '+data.first.n+'/'+data.volume+' paires</p><p>Score de duel B : '+delta(data.second.delta)+' · '+data.second.n+'/'+data.volume+' paires</p><p>Gain groupé : '+delta(data.pooled.delta)+' · borne indicative '+delta(data.pooled.lower)+'</p><h4>Corrections apprises</h4>'+data.labels.map((x,i)=>'<p>'+esc(x)+' : '+f(data.reference[i])+' → '+f(data.weights[i])+'</p>').join('')+'<h4>Exemples de prévision / observation</h4>'+data.observations.map(x=>'<p>Tour '+x.turn+' · '+esc(x.action)+' · '+f(x.predicted)+' → '+f(x.observed)+(x.terminal?' · fin réelle':' · horizon '+x.due)+'</p>').join('')+'<b>'+(data.saved?'Correction validée et mémorisée':data.accepted?'Correction validée, stockage impossible':'Correction non validée : référence conservée')+'</b><p>Cible fixe : évaluation historique à l’horizon, ou résultat terminal. Pas une probabilité de victoire. Listes de decks connues, recherche bornée. Aucun changement de NIGHTMARE ou du moteur.</p><button class="btn ghost" id="deckPromExport">Exporter PROMETHEUS JSON</button></section>';
    panel.querySelector('#deckPromExport').onclick=()=>downloadPrimeJson('7gigs-prometheus.json',data);
    refreshProm();progress.max=Math.max(1,data.done);progress.value=data.done;status.textContent='PROMETHEUS terminé · '+data.done+' duels exécutés.';
   }catch(e){if(panel.isConnected)status.textContent=e.message||'Analyse interrompue.';}
@@ -8470,7 +8486,7 @@ function deckLabScreen(key,focus='all'){
    const data=await Oracle.run(deck,{profile:oracleProfile.value,volume:Number(oracleVolume.value),seed:Number(seed.value),stop:()=>cancelled||!panel.isConnected,progress:(n,max,label)=>{if(!panel.isConnected)return;progress.max=max;progress.value=n;status.textContent=n+'/'+max+' · '+label;}});
    if(cancelled||!panel.isConnected)return;
    const t=data.telemetry,e=t.example;
-   report.innerHTML='<section class="prime-advisor"><h4>ORACLE · projection expérimentale</h4><p>'+data.config.turns+' tours supplémentaires · '+data.config.samples+' mondes par action · '+data.config.candidates+' actions maximum · '+data.config.decisions+' décisions projetées par duel.</p><p>Référence : '+(data.memory?'NEXUS mémorisé':'NEXUS sans règles mémorisées')+'</p><p>Validation A : '+delta(data.first.delta)+' · '+data.first.n+'/'+data.volume+' paires</p><p>Validation B : '+delta(data.second.delta)+' · '+data.second.n+'/'+data.volume+' paires</p><p>Ensemble : '+pct(data.pooled.base.score)+' → '+pct(data.pooled.variant.score)+' · '+delta(data.pooled.delta)+' · borne indicative '+delta(data.pooled.lower)+'</p><p>'+t.changed+'/'+t.projected+' décisions changées · '+t.attempts+' branches · '+t.failures+' erreurs · '+t.turns+' tours supplémentaires achevés · '+t.terminal+' fins de partie simulées.</p>'+(e?'<h4>Exemple de décision modifiée au tour '+e.turn+'</h4><p>'+esc(e.base)+' → '+esc(e.chosen)+'</p>'+e.branches.map(x=>'<p>'+esc(x.action)+' : '+(x.n?x.score.toFixed(3)+' ('+x.n+' mondes)':'incomplète')+'</p>').join(''):'')+'<b>'+(data.robust?'Gain robuste sous hypothèses du test':'Supériorité robuste non démontrée')+'</b><p>Recherche bornée, listes connues et échantillonnage approximatif des zones cachées. Réactions inchangées. Aucun déploiement automatique en duel solo.</p><button class="btn ghost" id="deckOracleExport">Exporter ORACLE JSON</button></section>';
+   report.innerHTML='<section class="prime-advisor"><h4>ORACLE · projection expérimentale</h4><p>'+data.config.turns+' tours supplémentaires · '+data.config.samples+' mondes par action · '+data.config.candidates+' actions maximum · '+data.config.decisions+' décisions projetées par duel.</p><p>Référence : '+(data.memory?'NEXUS mémorisé':'NEXUS sans règles mémorisées')+' · projection '+(data.prometheus?'PROMETHEUS validé':'évaluateur historique')+'</p><p>Validation A : '+delta(data.first.delta)+' · '+data.first.n+'/'+data.volume+' paires</p><p>Validation B : '+delta(data.second.delta)+' · '+data.second.n+'/'+data.volume+' paires</p><p>Ensemble : '+pct(data.pooled.base.score)+' → '+pct(data.pooled.variant.score)+' · '+delta(data.pooled.delta)+' · borne indicative '+delta(data.pooled.lower)+'</p><p>'+t.changed+'/'+t.projected+' décisions changées · '+t.attempts+' branches · '+t.failures+' erreurs · '+t.turns+' tours supplémentaires achevés · '+t.terminal+' fins de partie simulées.</p>'+(e?'<h4>Exemple de décision modifiée au tour '+e.turn+'</h4><p>'+esc(e.base)+' → '+esc(e.chosen)+'</p>'+e.branches.map(x=>'<p>'+esc(x.action)+' : '+(x.n?x.score.toFixed(3)+' ('+x.n+' mondes)':'incomplète')+'</p>').join(''):'')+'<b>'+(data.robust?'Gain robuste sous hypothèses du test':'Supériorité robuste non démontrée')+'</b><p>Recherche bornée, listes connues et échantillonnage approximatif des zones cachées. Réactions inchangées. Aucun déploiement automatique en duel solo.</p><button class="btn ghost" id="deckOracleExport">Exporter ORACLE JSON</button></section>';
    panel.querySelector('#deckOracleExport').onclick=()=>downloadPrimeJson('7gigs-oracle.json',data);
    progress.max=Math.max(1,data.done);progress.value=data.done;status.textContent='ORACLE terminé · '+data.done+' duels exécutés.';
   }catch(e){if(panel.isConnected)status.textContent=e.message||'Analyse interrompue.';}

@@ -151,14 +151,39 @@ jobs:
           path.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           PY
           python3 native/audit_ota_guard.py
-      - name: Require published and activated predecessor before release
+      - name: Tester migration directe depuis la version OTA active
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/updates/latest.json?ref=main" --jq .content | base64 -d > /tmp/active-predecessor.json
+          python3 - <<'PY'
+          import json,re,subprocess,hashlib,zipfile
+          from pathlib import Path
+          m=json.load(open('/tmp/active-predecessor.json'))
+          v=m['version']; code=m['version_code']
+          assert re.fullmatch(r'2\.9\.(16|17|18|19|20)',v) and code==29000+int(v.split('.')[-1])
+          assert m['schema']==1 and m['min_shell']==25004
+          assert re.fullmatch(r'[0-9a-f]{64}',m['sha256'])
+          name=f'prime-content-v{v}.zip'
+          assert m['url']==f'https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v{v}/{name}'
+          subprocess.run(['gh','release','download',f'prime-content-v{v}','--pattern',name,'--output','/tmp/active-ota.zip'],check=True)
+          assert hashlib.sha256(Path('/tmp/active-ota.zip').read_bytes()).hexdigest()==m['sha256']
+          with zipfile.ZipFile('/tmp/active-ota.zip') as z:
+              assert set(z.namelist())=={'index.html','ai-worker.js'} and len(z.namelist())==2
+              assert z.testzip() is None
+              z.extractall('/tmp/prime-active')
+          PY
+          node native/upgrade_data_291.cjs /tmp/prime-active /tmp/prime-ota | tee /tmp/upgrade-active.json
+          grep -Fq '"status": "PASS"' /tmp/upgrade-active.json
+      - name: Reconfirmer la version active testee avant publication
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release view prime-content-v2.9.20 >/dev/null
-          gh api "repos/$GITHUB_REPOSITORY/contents/updates/latest.json?ref=main" --jq .content | base64 -d > /tmp/active-predecessor.json
-          python3 -c 'import json; d=json.load(open("/tmp/active-predecessor.json")); assert d["version"]=="2.9.20" and d["version_code"]==29020'
+          gh api "repos/$GITHUB_REPOSITORY/contents/updates/latest.json?ref=main" --jq .content | base64 -d > /tmp/active-current.json
+          cmp /tmp/active-predecessor.json /tmp/active-current.json
       - name: Refuser le remplacement d'une archive deja publiee
         shell: bash
         env:
