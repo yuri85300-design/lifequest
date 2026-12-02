@@ -31,3 +31,6 @@ Même runtime Hall of Fame que le candidat Android. Le test WebKit exécute deux
 
 ## Candidat iOS 2.9.16
 Même runtime GENESIS que le candidat Android. Le test WebKit exécute la génération intégrale et sa validation, en plus des tests existants. L'IPA est non signé.
+
+## Candidat iOS 2.9.17
+Même runtime OMEGA que le candidat Android. Le test WebKit exécute la découverte de combos et les quatre bras expérimentaux, en plus des tests existants. L'IPA est non signé.

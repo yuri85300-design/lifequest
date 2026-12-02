@@ -195,6 +195,11 @@ final class PrimeController: UIViewController, WKNavigationDelegate, WKScriptMes
           await waitFor(()=>document.querySelector('#deckLabStatus')?.textContent?.includes('GENESIS terminé'),300000);
           const genesisText=document.querySelector('#deckLabReport')?.textContent||'';
           if(!genesisText.includes('trios réalisables')||!genesisText.includes('Finaliste GENESIS')||!genesisText.includes('20/20 paires'))throw Error('genesis validation missing');
+          step('omega');
+          document.querySelector('#deckOmegaRun').click();
+          await waitFor(()=>document.querySelector('#deckLabStatus')?.textContent?.includes('OMEGA terminé'),300000);
+          const omegaText=document.querySelector('#deckLabReport')?.textContent||'';
+          if(!omegaText.includes('11175 paires examinées')||!omegaText.includes('Quatre configurations')||!omegaText.includes('20/20 groupes comparables'))throw Error('omega validation missing');
           step('campaign-hq');
           const hq = await window.StoryCinema283.ensureHQ();
           if(!hq || !window.StoryCinema283.isHQ()) {
