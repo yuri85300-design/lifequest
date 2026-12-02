@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version_code": 29037,
-  "version": "2.9.37",
+  "version_code": 29038,
+  "version": "2.9.38",
   "min_shell": 25004,
-  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.37/prime-content-v2.9.37.zip",
-  "sha256": "db574f8da3c67f03f7235265097b2a972dc4c8ba53c0841503cbca2ff87a81f0",
-  "notes": "ATHENA unifiée : AEGIS, résistance aux archétypes et styles adverses. Moteur et sauvegardes conservés."
+  "url": "https://github.com/yuri85300-design/lifequest/releases/download/prime-content-v2.9.38/prime-content-v2.9.38.zip",
+  "sha256": "edcce32c36bd208fa9a26175e8cdc55aafeaecb3f519ea67198050f5495826fb",
+  "notes": "ATHENA centre de commande unique : HYDRA et évolution hostile. Moteur et sauvegardes conservés."
 }
