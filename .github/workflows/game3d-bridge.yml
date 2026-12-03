@@ -1,0 +1,21 @@
+name: PRIME 3D - pont vers le moteur de règles
+on:
+  pull_request:
+    paths: ['game3d/**', 'native/engine.js']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bridge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Une partie complete via le pont avec le vrai moteur
+        run: node game3d/bridge/test_bridge.cjs
+      - name: Deck personnalise reellement joue
+        run: node game3d/bridge/test_custom_deck.cjs
+      - name: Diagnostic et amelioration de deck
+        run: node game3d/bridge/test_analysis.cjs
+      - name: Campagne complete (15 chapitres, 450 quiz, duel reel)
+        run: node game3d/bridge/test_campaign.cjs
