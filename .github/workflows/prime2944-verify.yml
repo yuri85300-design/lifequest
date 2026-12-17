@@ -62,6 +62,17 @@ jobs:
           name: apercu-2944
           path: /tmp/7Gigs_Les_15_defis.html
           if-no-files-found: error
+      - name: Vérifier la disponibilité des deux fichiers sur le serveur des illustrations
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          base_url="https://raw.githubusercontent.com/yuri85300-design/lifequest/5336ab65b91c60858f403cdf4e00548515ef1d02/updates/story-film-44"
+          for part in prime-story-hq-01.bin prime-story-hq-02.bin; do
+            curl --fail --silent --show-error --retry 2 --max-time 25 -H 'Origin: https://appassets.androidplatform.net' -D /tmp/headers "$base_url/$part" -o "/tmp/$part"
+            grep -i '^access-control-allow-origin: [*]' /tmp/headers
+            cmp "updates/story-film-44/$part" "/tmp/$part"
+            sha256sum "/tmp/$part" >> /tmp/evidence/raw-verified.txt
+          done
       - name: Vérifier chaque écran et les chargements depuis le même stockage
         run: |
           set -euo pipefail
