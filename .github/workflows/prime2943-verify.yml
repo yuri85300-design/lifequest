@@ -1,0 +1,27 @@
+name: PRIME 2.9.43 · Mise en scène de la campagne
+on:
+  push:
+    branches: ['qa/cinema-2943']
+    paths-ignore: ['docs/**']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Vérifier les 150 illustrations d’origine et leur ordre
+        run: |
+          set -euo pipefail
+          cat updates/story-hq/prime-story-hq-0{1,2}.bin >/tmp/art.zip
+          echo '98bfdbc152e285be673e5a7a87981065c8f8c9d5965c7d3ad82c2107aa35f582  /tmp/art.zip' | sha256sum -c -
+          unzip -q /tmp/art.zip '*.webp' -d /tmp/frames
+          test "$(find /tmp/frames -name '*.webp' | wc -l)" = 150
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campagne-originale
+          path: /tmp/frames/
+          retention-days: 1
