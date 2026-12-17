@@ -47,6 +47,17 @@ const out={checks:{}};const ok=(k,v,info)=>{out.checks[k]=v?'PASS':'FAIL';if(inf
     localStorage.setItem('septgigs.nightmareAutoEvolve',JSON.stringify(false));
     return {unit};
   });
+  if(process.env.PRIME_MIGRATE_2942==='1'){
+    // One finished chapter and one exercise in the next chapter.
+    await page.evaluate(()=>{
+      const chapters=StoryCampaign.build(CARDS),[a,b]=chapters;
+      const steps=Object.fromEntries(a.cards.map(id=>[id,2]));
+      const practices=Object.fromEntries(a.cards.map(id=>[id,true]));
+      steps[b.cards[0]]=1;practices[b.cards[0]]=true;
+      const state=StoryCampaign.clean({schema:2,steps,practices,choices:{[a.id]:1},combos:[a.id],duels:[a.id],complete:[a.id]},chapters);
+      if(!store.set('storyCindersV1',state)||state.complete.length!==1)throw Error('Missing campaign fixture');
+    });
+  }
   // reload the OLD build so it reads the data exactly as a real player's app would at launch
   await page.goto(base+'/old/index.html',{waitUntil:'domcontentloaded'});await page.waitForSelector('.hub-home');
   // a real saved duel from the OLD build: start one, play to the first checkpoint, leave
@@ -82,6 +93,19 @@ const out={checks:{}};const ok=(k,v,info)=>{out.checks[k]=v?'PASS':'FAIL';if(inf
   const changed=Object.keys(before).filter(k=>k in after&&after[k]!==before[k]&&!/gameV230$|learning|spee|lastReplay|nightmareAutoLast|campaignRun/i.test(k));
   ok('noKeyLost',lost.length===0,lost);
   ok('noValueRewrittenByNewBuild',changed.length===0,changed);
+
+  if(process.env.PRIME_MIGRATE_2942==='1'){
+    const rewritten=Object.keys(before).filter(k=>after[k]!==before[k]);
+    ok('allKeysByteIdentical',rewritten.length===0,rewritten);
+    await page.goto(base+'/new/index.html');await page.waitForSelector('.hub-home');
+    ok('campaignContinuesFromChapterTwo',await page.evaluate(()=>{
+      const saved=storyController().read(),[a,b]=storyController().chapters;
+      return saved.duels.includes(a.id)&&saved.complete.includes(a.id)&&saved.choices[a.id]===1&&
+        saved.steps[b.cards[0]]===1&&saved.practices[b.cards[0]]===true&&
+        document.querySelector('.signal-pill').textContent.includes('02 / 15')&&
+        document.querySelector('#storyContinue').textContent==='CONTINUER';
+    }));
+  }
 
   // ---------- 3. the data is genuinely usable in the new build
   await page.goto(base+'/new/index.html',{waitUntil:'domcontentloaded'});await page.waitForSelector('.hub-home');
@@ -123,6 +147,14 @@ const out={checks:{}};const ok=(k,v,info)=>{out.checks[k]=v?'PASS':'FAIL';if(inf
     // The end panel must remain usable after the journal is closed.
     for(const [width,height] of [[320,640],[844,390]]){
       await page.setViewportSize({width,height});
+      if(process.env.PRIME_CAPTURE_DIR)await page.screenshot({path:path.join(process.env.PRIME_CAPTURE_DIR,'bilan-'+width+'.png'),animations:'disabled'});
+      if(process.env.PRIME_MIGRATE_2942==='1')ok('allBarsCorrect'+width,await page.evaluate(()=>{
+        const rows=[...document.querySelectorAll('.score41 tbody tr')];
+        return rows.length===4&&rows.every(row=>{
+          const cells=[...row.querySelectorAll('td')],values=cells.map(el=>Number(el.textContent)),max=Math.max(1,...values);
+          return cells.length===2&&cells.every((el,i)=>el.style.getPropertyValue('--share42')===Math.round(values[i]*100/max)+'%');
+        });
+      }));
       ok('scoreMatchesBoard'+width,await page.evaluate(()=>{
         const cells=[...document.querySelectorAll('.score41 tbody tr:first-child td')];
         return cells.length===2&&cells.every((el,i)=>Number(el.textContent)===window.__S.game.P(i).gigs.length);

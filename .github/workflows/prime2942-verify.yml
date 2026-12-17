@@ -47,6 +47,7 @@ jobs:
           cp -a assets/www/images_vf /tmp/new/
           cp -a assets/www/images_vf /tmp/old/
           cmp /tmp/old/ai-worker.js /tmp/new/ai-worker.js
+          python3 "$GITHUB_WORKSPACE/native/verify_ota_2942.py" /tmp/input/prime-content-v2.9.40.zip /tmp/new | tee /tmp/evidence/activation.txt
       - name: Préparer Chromium
         run: |
           npm install --no-package-lock --no-save playwright@1.56.1 axe-core@4.10.3
@@ -59,7 +60,7 @@ jobs:
           for suite in visual_2942 duel_2941 home_2941 story_2941 athena_2941; do
             node native/$suite.test.cjs /tmp/new /tmp/evidence | tee /tmp/evidence/$suite.txt || failed=1
           done
-          PRIME_EXPECT_RECAP=1 node native/upgrade_data_291.cjs /tmp/old /tmp/new | tee /tmp/evidence/migration.json || failed=1
+          PRIME_MIGRATE_2942=1 PRIME_EXPECT_RECAP=1 node native/upgrade_data_291.cjs /tmp/old /tmp/new | tee /tmp/evidence/migration.json || failed=1
           node native/story_consequences_290.test.cjs /tmp/new updates/story-hq | tee /tmp/evidence/story.jsonl || failed=1
           exit "$failed"
       - uses: actions/upload-artifact@v4

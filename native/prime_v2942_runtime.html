@@ -12748,7 +12748,7 @@ function setupScreen() {
     <label for="mineDeck">Votre deck</label><select id="mineDeck" class="sim-select">${opts(S.myDeck)}</select>
     <label for="enemyDeck">Deck adverse</label><select id="enemyDeck" class="sim-select"><option value="nm-adaptive" ${S.aiDeck==='nm-adaptive'?'selected':''}>◈ NIGHTMARE adaptatif · contre votre deck</option><option value="random" ${S.aiDeck==='random'?'selected':''}>Deck tactique aléatoire</option>${opts(S.aiDeck)}</select>
     <div class="sim-setup-split"><div><label for="pseudo">Votre nom</label><input class="search sim-pseudo" id="pseudo" maxlength="16" value="${esc(S.pseudo)}"></div>
-    <div><label for="lvl">Intelligence de l'adversaire</label><select class="sim-select" id="lvl">${Object.entries(LEVELS).map(([k,v])=>`<option value="${k}" ${S.level===k?'selected':''}>${v[0]} · ${v[1]}</option>`).join('')}</select></div></div>
+    <div><label for="lvl">Intelligence de l'adversaire</label><select class="sim-select" id="lvl">${Object.entries(LEVELS).map(([k,v])=>`<option value="${k}" ${S.level===k?'selected':''}>${k==='expert'?'NIGHTMARE · Non certifié':v[0]+' · '+v[1]}</option>`).join('')}</select></div></div>
     <label for="soloStyle">Style de jeu adverse</label><select class="sim-select" id="soloStyle">${DeckLab.availableSoloProfiles().map(k=>`<option value="${k}" ${DeckLab.sanitizeStyle(S.soloStyle)===k?'selected':''}>${esc(DeckLab.labels[k])}</option>`).join('')}</select>
     <p class="sim-hint" id="soloStyleHint" role="status"></p>
     <div class="prime-opponent-brief" id="rivalBrief" role="status" aria-live="polite"></div>
@@ -13059,7 +13059,7 @@ function render() {
     <div class="who"><b>${esc(P.name)}</b><small aria-live="polite">${myTurn ? (S.acts.some(a=>a.type==='end')?'À vous de jouer':'Attaque requise') : g.s.phase==='setup'?'Préparation':g.s.active===HUMAN?'Résolution':'Tour adverse'}</small></div>
     <div class="stats"><div class="stat"><b>${scs(HUMAN)}</b><small>☆</small></div><button class="stat" id="resourceBtn" style="background:none;border:0;padding:0;cursor:pointer;color:inherit" aria-label="${avail(HUMAN)} ressources disponibles : ${ownResources.eddies} Eddies et ${ownResources.legends} Légendes. Détails"><b style="color:var(--sodium)">${avail(HUMAN)}</b><small>€$ · détail</small></button><div class="stat"><b>${P.deck.length}</b><small>deck</small></div><button class="stat" id="trashBtn" style="background:none;border:0;padding:0;cursor:pointer"><b>${P.trash.length}</b><small>rebut</small></button></div></div>
   <div class="hand">${P.hand.map(c => { const can = S.acts.some(a => a.uid === c.uid && a.type === 'play'); const sell = S.acts.some(a => a.uid === c.uid && a.type === 'sell'); return miniHTML(c.id, { cls: 'hand-card ' + (can ? 'sel' : sell && myTurn ? '' : myTurn ? 'dim' : ''), attrs: `data-hand="${c.uid}"` }); }).join('') || '<span class="empty" style="color:var(--dim);padding:0 6px">Main vide</span>'}</div>
-  <div class="actionbar"><button class="ticker" id="ticker" title="Journal des actions">${esc(S.ticker)}</button>
+  <div class="actionbar"><button class="ticker" id="ticker" aria-label="Journal des actions" title="Journal des actions">${esc(S.ticker||'Journal')}</button>
     ${myTurn && S.acts.some(a => a.type === 'attack' && a.target?.kind === 'gigs') ? `<button class="btn small gigs-quick" id="attackGigsBtn" aria-label="Attaquer les Gigs adverses">⚔ Gigs</button>` : ''}
     ${myTurn && S.acts.some(a => a.type === 'call') ? `<button class="btn small ghost" id="callBtn">Appeler</button>` : ''}
     <button class="btn small ghost" id="coachBtn" aria-label="Conseil tactique" ${myTurn && S.acts.length ? '' : 'disabled'}>Conseil</button>
@@ -13361,7 +13361,7 @@ async function startGame(resume=false) {
   let g;
   const hooks = {
     checkpoint(state){ if(S.game===g)GameArchive.checkpoint(state); },
-    log(msg) { guard(g); S.ticker=msg; const el=app.querySelector('#ticker'); if(el) el.textContent=msg; else render(); },
+    log(msg) { guard(g); S.ticker=msg; const el=app.querySelector('#ticker'); if(el) el.textContent=msg||'Journal'; else render(); },
     thinking(on) { if(S.game!==g)return; S.thinking=on; const el=app.querySelector('.side.rival .who small');
       if(el) el.innerHTML=on?'<span class="thinking">réfléchit<i>…</i></span>':esc(LEVELS[S.level][0]+(S.duelStyle!=='adaptive'?' · '+DeckLab.labels[S.duelStyle]:'')); else render(); },
     async ui(ev, d) {
