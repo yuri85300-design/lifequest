@@ -563,32 +563,34 @@ jobs:
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          ram-size: 3072M
+          ram-size: 2560M
           heap-size: 512M
-          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -no-window -gpu off -feature -Vulkan -cores 2 -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: |
-            adb install /tmp/android/7Gigs-PRIME-2.9.41-TEST.apk
-            adb shell settings put secure immersive_mode_confirmations confirmed
-            adb shell svc wifi disable
-            adb shell svc data disable
-            adb logcat -c
-            adb shell am start -W -n dev.septgigs.neonarena.prime2941test/dev.septgigs.neonarena.prime.PrimeUpdater255Activity --ez offlineQa true
-            sleep 6
-            adb logcat -d -s 7Gigs-PRIME AndroidRuntime | tee /tmp/captures/start.txt
-            adb exec-out screencap -p > /tmp/captures/accueil.png
-            for i in $(seq 1 36); do adb logcat -d -s 7Gigs-PRIME | grep -q 'PRIME_2941_HD_PASS' && break; sleep 2; done
-            adb logcat -d -s 7Gigs-PRIME AndroidRuntime | tee /tmp/captures/boot.txt
+            timeout 30s adb shell wm size 720x1560
+            timeout 30s adb shell wm density 300
+            timeout 60s adb install /tmp/android/7Gigs-PRIME-2.9.41-TEST.apk
+            timeout 60s adb shell settings put secure immersive_mode_confirmations confirmed
+            timeout 60s adb shell svc wifi disable
+            timeout 60s adb shell svc data disable
+            timeout 60s adb logcat -c
+            timeout 60s adb shell am start -W -n dev.septgigs.neonarena.prime2941test/dev.septgigs.neonarena.prime.PrimeUpdater255Activity --ez offlineQa true
+            sleep 12
+            timeout 25s adb logcat -d -s 7Gigs-PRIME AndroidRuntime > /tmp/captures/start.txt && cat /tmp/captures/start.txt
+            timeout 60s adb exec-out screencap -p > /tmp/captures/accueil.png
+            for i in $(seq 1 36); do timeout 15s adb logcat -d -s 7Gigs-PRIME > /tmp/captures/progress.txt || exit 1; grep -q 'PRIME_2941_HD_PASS' /tmp/captures/progress.txt && break; sleep 2; done
+            timeout 25s adb logcat -d -s 7Gigs-PRIME AndroidRuntime > /tmp/captures/boot.txt && cat /tmp/captures/boot.txt
             grep -q 'PRIME_2941_UI_PASS' /tmp/captures/boot.txt
             grep -q 'OFFLINE_FR_QA_PASS:150/150:' /tmp/captures/boot.txt
             grep -q 'PRIME_2941_HD_PASS' /tmp/captures/boot.txt
-            adb exec-out screencap -p > /tmp/captures/accueil.png
-            adb shell input swipe 380 1550 380 440 650
+            timeout 60s adb exec-out screencap -p > /tmp/captures/accueil.png
+            timeout 60s adb shell input swipe 350 1250 350 400 650
             sleep 2
-            adb exec-out screencap -p > /tmp/captures/commandes.png
-            adb shell pidof dev.septgigs.neonarena.prime2941test
+            timeout 60s adb exec-out screencap -p > /tmp/captures/commandes.png
+            timeout 60s adb shell pidof dev.septgigs.neonarena.prime2941test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: preuve-android-15
+          name: preuve-android-15-essai-${{ github.run_attempt }}
           path: /tmp/captures
           if-no-files-found: warn
