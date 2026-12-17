@@ -55,7 +55,8 @@ const out={checks:{}};const ok=(k,v,info)=>{out.checks[k]=v?'PASS':'FAIL';if(inf
       const practices=Object.fromEntries(a.cards.map(id=>[id,true]));
       steps[b.cards[0]]=1;practices[b.cards[0]]=true;
       const state=StoryCampaign.clean({schema:2,steps,practices,choices:{[a.id]:1},combos:[a.id],duels:[a.id],complete:[a.id]},chapters);
-      if(!store.set('storyCindersV1',state)||state.complete.length!==1)throw Error('Missing campaign fixture');
+      localStorage.setItem('septgigs.storyCindersV1',JSON.stringify(state));
+      if(state.complete.length!==1)throw Error('Missing campaign fixture');
     });
   }
   // reload the OLD build so it reads the data exactly as a real player's app would at launch
@@ -99,7 +100,8 @@ const out={checks:{}};const ok=(k,v,info)=>{out.checks[k]=v?'PASS':'FAIL';if(inf
     ok('allKeysByteIdentical',rewritten.length===0,rewritten);
     await page.goto(base+'/new/index.html');await page.waitForSelector('.hub-home');
     ok('campaignContinuesFromChapterTwo',await page.evaluate(()=>{
-      const saved=storyController().read(),[a,b]=storyController().chapters;
+      const chapters=StoryCampaign.build(CARDS),[a,b]=chapters;
+      const saved=StoryCampaign.clean(JSON.parse(localStorage.getItem('septgigs.storyCindersV1')),chapters);
       return saved.duels.includes(a.id)&&saved.complete.includes(a.id)&&saved.choices[a.id]===1&&
         saved.steps[b.cards[0]]===1&&saved.practices[b.cards[0]]===true&&
         document.querySelector('.signal-pill').textContent.includes('02 / 15')&&

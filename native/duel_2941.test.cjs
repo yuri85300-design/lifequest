@@ -106,6 +106,10 @@ async function run(){
       });
       assert.deepEqual(problems,[],'Controls clipped or obscured at '+width+'x'+height+' '+problems.join(', '));
       if(process.env.PRIME_CAPTURE_DIR){
+        if(fs.existsSync(path.join(root,'images_vf'))){
+          await page.waitForFunction(()=>document.querySelectorAll('.board .art-loaded img.duel-card-art').length===9);
+          await page.evaluate(()=>Promise.all([...document.querySelectorAll('.board img.duel-card-art')].map(img=>img.decode())));
+        }
         await page.screenshot({path:path.join(process.env.PRIME_CAPTURE_DIR,'duel-'+width+'.png'),animations:'disabled'});
       }
       layouts.push([width,height]);
