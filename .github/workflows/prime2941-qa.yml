@@ -2,6 +2,7 @@ name: PRIME 2.9.41 · contrôles de la candidate
 on:
   push:
     branches: ['qa/prime-2941']
+    paths-ignore: ['.github/workflows/prime2941-android16.yml', 'docs/**']
   workflow_dispatch:
 permissions:
   contents: read
