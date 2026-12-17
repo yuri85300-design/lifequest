@@ -52,6 +52,16 @@ jobs:
         run: |
           npm install --no-package-lock --no-save playwright@1.56.1 axe-core@4.10.3
           npx playwright install --with-deps chromium
+      - name: Essayer les quinze défis en mode avion
+        run: |
+          set -euo pipefail
+          node native/rehearsal_2944.cjs /tmp/new/index.html updates/story-film-44 /tmp/new/images_vf /tmp/7Gigs_Les_15_defis.html
+          node native/rehearsal_2944.test.cjs /tmp/7Gigs_Les_15_defis.html /tmp/evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apercu-2944
+          path: /tmp/7Gigs_Les_15_defis.html
+          if-no-files-found: error
       - name: Vérifier chaque écran et les chargements depuis le même stockage
         run: |
           set -euo pipefail
