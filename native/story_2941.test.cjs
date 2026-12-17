@@ -72,7 +72,7 @@ async function route(browser,origin,native){
     assert.equal(await page.evaluate(()=>navigator.onLine),false);
     assert.equal(await page.evaluate(()=>StoryCinema283.artCount()),0);
     await click('#storyLaunch');
-    await page.locator('.cinema-background svg').waitFor();
+    await page.locator('.cinema-background svg, .cinema-screen [data-story-frame="establish"]').first().waitFor();
     await click('#cinemaSpeed');await click('#cinemaSpeed');
     assert.match(await page.locator('#cinemaSpeed').innerText(),/Instantané/);
     await skip();
