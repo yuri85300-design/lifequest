@@ -55,8 +55,15 @@ jobs:
           node --check /tmp/web/pwa.js
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium webkit
-          node ios/pwa_smoke.cjs /tmp/web
           node native/home_2941.test.cjs /tmp/web
+          node - <<'JS'
+          const fs=require('node:fs');
+          for(const [name,w] of [['portrait',390],['paysage',844]]){
+            const data=fs.readFileSync('/tmp/ux41/accueil-'+w+'.png').toString('base64');
+            for(let i=0;i<data.length;i+=2048)console.log('QA_VISUAL_'+name+' '+data.slice(i,i+2048));
+          }
+          JS
+          PRIME_TEST_HD=1 node ios/pwa_smoke.cjs /tmp/web
       - name: Archiver les écrans de test avec les cartes déjà intégrées
         uses: actions/upload-artifact@v4
         if: always()
@@ -272,7 +279,7 @@ jobs:
           set -euo pipefail
           npm install --no-save --no-package-lock playwright@1.56.1 axe-core@4.10.3
           npx playwright install --with-deps chromium
-          node native/upgrade_data_291.cjs /tmp/prime-old /tmp/prime-ota | tee /tmp/upgrade.json
+          PRIME_EXPECT_RECAP=1 node native/upgrade_data_291.cjs /tmp/prime-old /tmp/prime-ota | tee /tmp/upgrade.json
           grep -Fq '"status": "PASS"' /tmp/upgrade.json
           for t in deck_editor_276 deck_drafts_277 collection_layout_278; do
             node native/$t.cjs /tmp/prime-ota index.html | tee /tmp/$t.json
@@ -561,19 +568,24 @@ jobs:
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          ram-size: 3072M
+          heap-size: 512M
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: |
             adb install /tmp/android/7Gigs-PRIME-2.9.41-TEST.apk
             adb shell svc wifi disable
             adb shell svc data disable
             adb logcat -c
             adb shell am start -W -n dev.septgigs.neonarena.prime2941test/dev.septgigs.neonarena.prime.PrimeUpdater255Activity --ez offlineQa true
-            sleep 35
+            sleep 6
+            adb logcat -d -s 7Gigs-PRIME AndroidRuntime | tee /tmp/captures/start.txt
             adb exec-out screencap -p > /tmp/captures/accueil.png
+            for i in $(seq 1 36); do adb logcat -d -s 7Gigs-PRIME | grep -q 'PRIME_2941_HD_PASS' && break; sleep 2; done
             adb logcat -d -s 7Gigs-PRIME AndroidRuntime | tee /tmp/captures/boot.txt
             grep -q 'PRIME_2941_UI_PASS' /tmp/captures/boot.txt
             grep -q 'OFFLINE_FR_QA_PASS:150/150:' /tmp/captures/boot.txt
             grep -q 'PRIME_2941_HD_PASS' /tmp/captures/boot.txt
+            adb exec-out screencap -p > /tmp/captures/accueil.png
             adb shell input swipe 380 1550 380 440 650
             sleep 2
             adb exec-out screencap -p > /tmp/captures/commandes.png
@@ -581,7 +593,7 @@ jobs:
       - name: Contrôler le rendu de la première visite sur le profil de test
         if: always()
         run: |
-          if [ -f /tmp/captures/accueil.png ]; then
+          if [ -s /tmp/captures/accueil.png ]; then
             python3 -m pip install --quiet Pillow
             python3 - <<'PY'
           from PIL import Image
@@ -589,7 +601,7 @@ jobs:
           for name in ['accueil','commandes']:
               try:
                   im=Image.open('/tmp/captures/'+name+'.png').convert('RGB')
-              except FileNotFoundError:
+              except OSError:
                   continue
               im.thumbnail((448,970))
               out=io.BytesIO()

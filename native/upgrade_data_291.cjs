@@ -119,6 +119,24 @@ const out={checks:{}};const ok=(k,v,info)=>{out.checks[k]=v?'PASS':'FAIL';if(inf
   }
   ok('resumedDuelRunsToTheEnd',resumedOk&&!!over,over);
 
+  if(process.env.PRIME_EXPECT_RECAP==='1'){
+    // The end panel must remain usable after the journal is closed.
+    for(const [width,height] of [[320,640],[844,390]]){
+      await page.setViewportSize({width,height});
+      ok('scoreMatchesBoard'+width,await page.evaluate(()=>{
+        const cells=[...document.querySelectorAll('.score41 tbody tr:first-child td')];
+        return cells.length===2&&cells.every((el,i)=>Number(el.textContent)===window.__S.game.P(i).gigs.length);
+      }));
+      await page.locator('#log2').click({timeout:5000});
+      await page.locator('.sheet [data-close]').click({timeout:5000});
+      ok('returnToDebrief'+width,await page.locator('.over #again').isVisible());
+      const reachable=await page.locator('.over [data-nav="home"]').evaluate(el=>{
+        el.scrollIntoView({block:'nearest'});const b=el.getBoundingClientRect();
+        return b.top>=0&&b.bottom<=innerHeight+1&&el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+      });
+      ok('resultMenuReachable'+width,reachable);
+    }
+  }
   out.pageErrors=errors;ok('noPageErrors',errors.length===0);
   await browser.close();server.close();
   out.status=Object.values(out.checks).every(v=>v==='PASS')?'PASS':'FAIL';

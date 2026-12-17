@@ -34,7 +34,7 @@ const server=http.createServer((req,res)=>{
       });
       console.log(JSON.stringify(data));results.push(data);
       assert(data.reachable&&data.overflow<=1&&data.storyBottom<=height&&data.storyWidth>=140);assert.deepEqual(data.clipped,[]);
-      if(height>width)assert(data.duelTop+45<=height&&data.labTop+45<=height);
+      assert(data.duelTop+45<=height&&data.labTop+45<=height);
       await page.screenshot({path:out+'/accueil-'+width+'.png'});
       await page.click('[data-open-home-menu]');await page.keyboard.press('Escape');
       assert.equal(await page.locator('.sheet').count(),0);

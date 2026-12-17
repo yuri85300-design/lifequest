@@ -38,6 +38,13 @@ async function exercise(engine) {
     };
     await page.goto(url);
     await verify();
+    if(process.env.PRIME_TEST_HD==='1'){
+      await page.goto(url);
+      await page.click('[data-open-home-menu]');
+      await page.click('[data-install-hd]');
+      await page.waitForFunction(()=>window.StoryCinema283?.isHQ()&&window.StoryCinema283.artCount()===15,null,{timeout:100000});
+      await page.click('[data-close-home-menu]');
+    }
     await page.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:120000});
     const cached=await page.evaluate(async()=>{
       localStorage.setItem('septgigs.__pwaSmoke','ok');
@@ -52,6 +59,16 @@ async function exercise(engine) {
     assert(response?.ok());
     if(engine===chromium)assert(response.fromServiceWorker());
     await verify();
+    if(process.env.PRIME_TEST_HD==='1'){
+      await page.goto(url+'?story-offline=1');
+      await page.click('#storyLaunch');
+      await page.waitForSelector('.cinema-screen [data-story-frame]');
+      const decoded=await page.evaluate(async()=>{
+        const img=document.querySelector('[data-story-frame]');
+        await img.decode();return img.naturalWidth>=180&&window.StoryCinema283.isHQ();
+      });
+      assert(decoded);console.log('STORY_HD_OFFLINE_PASS',engine.name());
+    }
     assert.equal(await page.evaluate(()=>localStorage.getItem('septgigs.__pwaSmoke')),'ok');
     assert.deepEqual(errors,[]);
     console.log('PRIME_PWA_PASS',engine.name(),'offline: server stopped, 150 cached cards, images, worker, ATHENA, save');
