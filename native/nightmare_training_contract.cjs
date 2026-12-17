@@ -5,14 +5,18 @@
  * The certification flag stays false: nothing is labelled officially certified.
  */
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const file=process.env.PRIME_RUNTIME||'prime_v278_runtime.html';
+const published=JSON.parse(fs.readFileSync(path.join(__dirname,'../updates/latest.json'),'utf8')).version;
+const file=process.env.PRIME_RUNTIME||'prime_v'+published.replaceAll('.','')+'_runtime.html';
 const html=fs.readFileSync(path.join(__dirname,file),'utf8');
 const count=s=>html.split(s).length-1;
 assert.equal(count('const NIGHTMARE_TRAINING_CERTIFIED = false;'),1,'Certification flag must stay false');
 assert.equal(count('const NIGHTMARE_TRAINING_EXPERIMENTAL = true;'),1,'Training gate missing');
 assert.equal(count('if(!NIGHTMARE_TRAINING_CERTIFIED && !NIGHTMARE_TRAINING_EXPERIMENTAL)'),1,'Train control must be gated explicitly');
 assert.equal(count('id="labTrain" disabled'),0,'Train control may not remain disabled');
-assert.equal(count("mode:'EXPERIMENTAL_UNCERTIFIED'"),1,'Training output must be labelled');
+// Competitive Evolution also produces labelled results. Check the actual training record.
+const records=html.match(/const sandboxReport=\{[^\n]*?\};/g)||[];
+assert.equal(records.length,1,'One training output expected');
+assert.equal(records[0].split("mode:'EXPERIMENTAL_UNCERTIFIED'").length-1,1,'Training output must be labelled');
 assert.equal(count("store.set('nightmareSandboxTraining',sandboxReport)"),1,'Training results must persist separately');
 // The training handler itself never writes the champion.
 const sandbox=html.indexOf('if(!NIGHTMARE_TRAINING_CERTIFIED){\n        const sandboxReport=');

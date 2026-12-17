@@ -1985,6 +1985,18 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
 .cinema-screen .personal-scene .cinema-dialogue{scrollbar-width:thin}
 }
 </style><style>.prime-deck-lab{--ag-line:#355a70;--ag-ink:#e7f6ff;--ag-gain:#75ead3;--ag-loss:#ffae97;color:var(--ag-ink)}.prime-deck-lab #athenaCommand,.prime-deck-lab #athenaEvolutionReport,.prime-deck-lab #agSaved{background:linear-gradient(130deg,#142c40,#0b1725);border:1px solid var(--ag-line);border-top:2px solid var(--ag-gain);padding:clamp(12px,2.4vw,20px)}.prime-deck-lab .ag-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;border-bottom:1px solid var(--ag-line);line-height:1.35;font-size:14px}.ag-row b{white-space:nowrap;font-variant-numeric:tabular-nums}.prime-deck-lab .ag-card{border:0;background:transparent;color:inherit;padding:8px 0;text-align:left;overflow-wrap:anywhere;min-height:44px;font:inherit;text-decoration:underline;text-underline-offset:3px}.prime-deck-lab .ag-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px}.ag-add h4,.ag-add b{color:var(--ag-gain)}.ag-drop h4,.ag-drop b{color:var(--ag-loss)}.prime-deck-lab #deckLabOwned{min-width:36px;width:36px;height:44px;min-height:44px;accent-color:var(--ag-gain);max-width:100%;box-sizing:border-box}.prime-deck-lab summary{cursor:pointer;min-height:44px;padding:12px 0;font-weight:700;color:#9be5ff}.prime-deck-lab #deckLabSeed{color:inherit;background:#0d2130;border:1px solid var(--ag-line);border-radius:6px;min-height:44px;font-size:16px;padding:0 10px;width:100%;box-sizing:border-box}.prime-deck-lab #athenaCommand select{margin:5px 0 12px;font-size:16px}.prime-deck-lab #deckAthenaRun{flex:1 1 200px;white-space:normal}.prime-deck-lab #deckAthenaCopy{width:100%;white-space:normal}.prime-deck-lab .ag-card:focus-visible,.prime-deck-lab summary:focus-visible{outline:2px solid #ffdc72}</style><style>
+/* Keep the tablet home aligned with its two-column viewport. */
+#app:has(>.hub-home){max-width:1280px}
+.hub-home .hub-shortcut::after{display:none}
+@media(min-width:681px) and (max-width:799px){
+  .hub-home .hub-story-hero .hub-hero-actions{grid-template-columns:minmax(150px,1.35fr) minmax(0,1fr)}
+}
+@media(min-width:800px) and (min-height:561px){
+  .board .actionbar #quickRulesBtn{min-width:44px;max-width:none;flex:0 0 44px}
+}
+@media(min-width:660px) and (max-height:560px){
+  .board .actionbar #quickRulesBtn{min-width:44px;max-width:none}
+}
 /* PRIME 2.9.41 — Night City, a single foreground and short mobile controls */
 #app>.screen.hub-home .hub-hero.hub-story-hero{background:#090f1d;min-height:0;padding:clamp(20px,3vw,34px);border:1px solid #73606a;border-radius:16px;grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr);overflow:hidden}
 .skyline41{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -2032,6 +2044,9 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
 .hub-home .hub-storage-warning{margin-top:10px;font-size:13px}
 .hub-home [data-hq-status]{margin:0}
 .hub-home [data-hq-retry]:not([hidden]){margin-top:8px}
+#athenaCommand #deckAthenaRun{display:flex;flex-direction:column;align-items:center;gap:4px;white-space:normal}
+#athenaCommand .athena-modules41{display:none;font:700 12px/1.35 var(--text);color:#152130;overflow-wrap:anywhere}
+#athenaCommand details[open]~.acts .athena-modules41{display:block}
 #app .hub-home [hidden]{display:none!important}
 #app :is(button,input,select,summary):focus-visible{outline:3px solid #ffe398;outline-offset:-3px}
 #app :is(#competitiveMode,#competitiveSeed,#deckLabSeed,#deckLabOwned){min-height:44px;max-width:100%;box-sizing:border-box;font-size:16px}
@@ -10442,7 +10457,7 @@ function deckLabScreen(key,focus='all'){
  <label class="prime-deck-lab-owned"><input type="checkbox" id="deckLabOwned"> Proposer uniquement des exemplaires de ma collection</label>
  <div data-athena-legacy hidden inert style="display:none"><label for="deckLabFocus">Adversaire à cibler</label><select id="deckLabFocus"><option value="all">Tous les archétypes</option>${DeckLab.rivals.map(k=>`<option value="${esc(k)}" ${focus===k?'selected':''}>${esc(PRESETS[k].name)}</option>`).join('')}</select><label class="prime-deck-lab-owned"><input type="checkbox" id="deckLabEvidence" checked> Exploiter les cartes observées pendant les affrontements</label><label for="deckLabVolume">Duels de validation par deck</label><select id="deckLabVolume"><option value="10">10 · rapide</option><option value="40" selected>40 · standard</option><option value="100">100 · approfondi</option><option value="1000">1 000 · intensif</option></select><label for="deckLabPolicy">Politique de duel</label><select id="deckLabPolicy"><option value="mixed">Mixte · rapide + adaptative</option><option value="fast">Rapide</option><option value="adaptive">Adaptative · poids et plans actuels</option><option value="league">Ligue · 5 styles adverses</option><option value="counterleague">Ligue · contre-stratégie dynamique</option></select><label for="deckLabDepth">Profondeur de recherche</label><select id="deckLabDepth"><option value="4">4 échanges · économique</option><option value="8" selected>8 échanges · approfondi</option></select><label class="prime-deck-lab-owned"><input type="checkbox" id="deckLabCombine" checked> Tester aussi jusqu’à 3 combinaisons de deux échanges</label><label class="prime-deck-lab-owned"><input type="checkbox" id="deckLabJoint"> Optimiser aussi la stratégie de jeu (jusqu’à 6 politiques supplémentaires par deck)</label><label class="prime-deck-lab-owned"><input type="checkbox" id="deckLabReplicate" checked> Confirmer le résultat sur une seconde série indépendante (double la validation de la configuration retenue)</label><label class="prime-deck-lab-owned"><input type="checkbox" id="deckLabPopulation" checked> Évolution de population : jusqu’à 3 lignées, mutations et croisements (plus de duels)</label><label for="deckLabGenerations">Générations de recherche</label><select id="deckLabGenerations"><option value="1">1 · standard</option><option value="2" selected>2 · évolution</option><option value="3">3 · intensif</option></select><p class="sim-hint">5 archétypes, sièges inversés, 10 ou 20 duels de présélection par variante, puis validation séparée. Changez la série pour vérifier le résultat sur d’autres tirages. L’IA adaptative utilise les poids et plans actuels sans recherche NIGHTMARE complète ni certification. En mode Ligue, votre deck joue avec la politique adaptative ou la contre-stratégie dynamique contre cinq styles aux priorités distinctes (politiques rapides pondérées, sans recherche tactique complète). À partir de 100 duels, les 25 couples archétype/style sont tous programmés. Les tests longs peuvent solliciter fortement la batterie.</p>
  </div>\n ${errors.length?`<p class="bad">${esc(errors.join(' · '))}</p>`:''}
- <section class="prime-advisor" id="athenaCommand"><h4>Plan de recherche</h4><details><summary>Mémoire de recherche</summary><p id="deckMemoryStats" class="sim-hint">MNEMOSYNE · ${Mnemosyne.summary().retained} expériences · ${Mnemosyne.summary().calibration} calibrages</p><p id="deckChronosStats" class="sim-hint">CHRONOS · ${Chronos.summary().retained} comparaisons conservées</p></details><label for="deckLabSeed">Série de test (0 à 999999)</label><input id="deckLabSeed" type="number" min="0" max="999999" step="1" value="0"><p class="sim-hint">La série est automatiquement renouvelée après lancement. Aucun deck n’est remplacé sans votre décision.</p><label for="deckAthenaProfile">Intensité de recherche</label><select id="deckAthenaProfile"><option value="quick">Standard · 10 000 duels max.</option><option value="deep">Approfondie · 17 500 duels max.</option></select><label for="deckEvolutionCycles">Cycles d’évolution</label><select id="deckEvolutionCycles"><option value="1">1 cycle</option><option value="3">3 cycles successifs</option><option value="Infinity">Continu · jusqu’à interruption</option></select><p id="deckEvolutionStatus" class="sim-hint" role="status">Lignée locale : chargement.</p><p class="sim-hint">Gardez cet écran ouvert. Chaque cycle terminé est enregistré. Une interruption abandonne le cycle en cours.</p><div class="acts"><button class="btn primary" id="deckAthenaRun" ${errors.length?'disabled':''}>Lancer ATHENA · TRANSCENDENCE</button><button class="btn ghost" id="deckLabStop" disabled>Interrompre</button></div><progress id="deckLabProgress" max="1" value="0" aria-label="Progression des duels"></progress><p id="deckLabStatus" role="status" aria-live="polite">Prêt.</p></section>\n <div data-athena-legacy hidden inert style="display:none"><h3>Diagnostics spécialisés (facultatifs)</h3>\n <section class="prime-advisor" id="deckForgeModule"><h4>FORGE · améliorer les combos de mon deck</h4><p>Conserver vos Légendes et la taille du deck. Tester 1–2 échanges, identifier les synergies et vérifier sur deux séries indépendantes, avec témoins pour les doubles échanges. Les options de collection et de série s’appliquent.</p><label for="deckForgeVolume">Profondeur</label><select id="deckForgeVolume"><option value="10">Rapide · 4 propositions</option><option value="20">Approfondi · 6 propositions</option><option value="40">Expert · 8 propositions</option></select><button class="btn primary" id="deckForgeRun" ${errors.length?'disabled':''}>Améliorer mes combos</button></section>
+ <section class="prime-advisor" id="athenaCommand"><h4>Plan de recherche</h4><details><summary>Modules et mémoire de recherche</summary><p class="sim-hint">ATHENA combine plusieurs méthodes pour tester vos synergies, explorer des variantes et comparer leurs résultats face aux mêmes adversaires.</p><p id="deckMemoryStats" class="sim-hint">MNEMOSYNE · ${Mnemosyne.summary().retained} expériences · ${Mnemosyne.summary().calibration} calibrages</p><p id="deckChronosStats" class="sim-hint">CHRONOS · ${Chronos.summary().retained} comparaisons conservées</p></details><label for="deckLabSeed">Série de test (0 à 999999)</label><input id="deckLabSeed" type="number" min="0" max="999999" step="1" value="0"><p class="sim-hint">La série est automatiquement renouvelée après lancement. Aucun deck n’est remplacé sans votre décision.</p><label for="deckAthenaProfile">Intensité de recherche</label><select id="deckAthenaProfile"><option value="quick">Standard · 10 000 duels max.</option><option value="deep">Approfondie · 17 500 duels max.</option></select><label for="deckEvolutionCycles">Cycles d’évolution</label><select id="deckEvolutionCycles"><option value="1">1 cycle</option><option value="3">3 cycles successifs</option><option value="Infinity">Continu · jusqu’à interruption</option></select><p id="deckEvolutionStatus" class="sim-hint" role="status">Lignée locale : chargement.</p><p class="sim-hint">Gardez cet écran ouvert. Chaque cycle terminé est enregistré. Une interruption abandonne le cycle en cours.</p><div class="acts"><button class="btn primary" id="deckAthenaRun" ${errors.length?'disabled':''}>Lancer ATHENA<span class="athena-modules41">EVOLUTION · TRANSCENDENCE · HYDRA · DARWIN · CONVERGENCE · PARADOX · AEGIS</span></button><button class="btn ghost" id="deckLabStop" disabled>Interrompre</button></div><progress id="deckLabProgress" max="1" value="0" aria-label="Progression des duels"></progress><p id="deckLabStatus" role="status" aria-live="polite">Prêt.</p></section>\n <div data-athena-legacy hidden inert style="display:none"><h3>Diagnostics spécialisés (facultatifs)</h3>\n <section class="prime-advisor" id="deckForgeModule"><h4>FORGE · améliorer les combos de mon deck</h4><p>Conserver vos Légendes et la taille du deck. Tester 1–2 échanges, identifier les synergies et vérifier sur deux séries indépendantes, avec témoins pour les doubles échanges. Les options de collection et de série s’appliquent.</p><label for="deckForgeVolume">Profondeur</label><select id="deckForgeVolume"><option value="10">Rapide · 4 propositions</option><option value="20">Approfondi · 6 propositions</option><option value="40">Expert · 8 propositions</option></select><button class="btn primary" id="deckForgeRun" ${errors.length?'disabled':''}>Améliorer mes combos</button></section>
  <section class="prime-advisor" id="deckMorpheusModule"><h4>MORPHEUS · imprévisibilité stratégique</h4><p>Comparer le pilotage NEXUS à MORPHEUS contre un adversaire qui apprend les habitudes de votre deck. Mélanges de cinq profils, feintes évaluées face à un adversaire prédictif et à un témoin fixe. Deux séries distinctes ; aucun changement de votre deck.</p><label for="deckMorpheusVolume">Volume par série et pilotage</label><select id="deckMorpheusVolume"><option value="10">Rapide · 40 duels au total</option><option value="20">Approfondi · 80 duels au total</option></select><button class="btn primary" id="deckMorpheusRun" ${errors.length?'disabled':''}>Lancer MORPHEUS</button></section>
  <section class="prime-advisor"><h4>Métagame évolutif</h4><p>Votre deck et cinq familles adverses, deux configurations par famille. Les rivaux évoluent en même temps. 120 duels de ligue par génération, plus les contre-stratégies et deux validations. Les paramètres de génération, volume, série et collection s’appliquent ; les autres filtres ne s’appliquent pas.</p><label class="prime-deck-lab-owned"><input type="checkbox" id="deckMetaHall" checked> Hall of Fame : affronter les anciens champions et enregistrer les nouveaux</label><p id="deckHallCount" role="status"></p><button class="btn ghost" id="deckHallExport">Exporter la mémoire historique</button><button class="btn ghost" id="deckMetaRun" ${errors.length?'disabled':''}>Lancer le métagame évolutif</button></section>
  <section class="prime-advisor"><h4>GENESIS · création intégrale</h4><p>Explorer les trios de Légendes et la RAM, reconstruire 40 cartes, comparer jusqu’à 8 créations puis 4 nouvelles par génération. Les réglages collection, génération, série, volume et Hall of Fame s’appliquent.</p><button class="btn primary" id="deckGenesisRun" ${errors.length?'disabled':''}>Créer des decks GENESIS</button></section>
@@ -11259,6 +11274,19 @@ async function verifyOfflineFrench() {
 }
 if(typeof location!=='undefined' && new URLSearchParams(location.search).has('offlineQa')){
   window.addEventListener('load',()=>setTimeout(async()=>{
+    if(window.Native7Gigs){
+      const onScreen=selector=>{
+        const el=document.querySelector(selector);if(!el)return false;
+        const b=el.getBoundingClientRect();
+        return b.width>=40&&b.height>=40&&el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+      };
+      const home=document.querySelector('.hub-home');
+      const checks={story:onScreen('#storyLaunch'),menu:onScreen('.hub-menu'),duel:!!home?.querySelector('.hub-play-card'),
+        lab:!!home?.querySelector('.hub-lab41'),scroll:!!home&&home.scrollHeight>home.clientHeight,
+        width:!!home&&home.scrollWidth<=home.clientWidth+1};
+      console.error('PRIME_2941_UI_'+(Object.values(checks).every(Boolean)?'PASS':'FAIL')+':'+JSON.stringify(checks));
+      window.StoryCinema283.ensureHQ().then(ok=>console.error('PRIME_2941_HD_'+(ok&&window.StoryCinema283.artCount()===15?'PASS':'FAIL')));
+    }
     const result=await verifyOfflineFrench();
     console.error('OFFLINE_FR_QA_'+(result.ready===result.total?'PASS':'FAIL')+':'+result.ready+'/'+result.total+':'+result.failed.slice(0,7).join(','));
   },1500));
@@ -12120,14 +12148,25 @@ function championText(){
   if(b.origin==='lab')return `Champion entraîné sur cet appareil le ${new Date(b.trainedAt).toLocaleDateString('fr-FR')} · validation ${v?.wins??0} V / ${v?.losses??0} D / ${v?.ties??0} N sur ${v?.series??80}. 150 cartes · 10 decks de test.`;
   return 'Champion d’origine de PRIME. 150 cartes · 10 decks de test · plans aggro, équipement, contrôle, midrange. Moteur non officiel.';
 }
+function validNightmareEvidence41(r){
+  if(!r||r.matches!==300||r.validationMatches!==80||r.incompleteValidation!==0)return false;
+  const counts=[r.wins,r.losses,r.draws];
+  if(!counts.every(n=>Number.isSafeInteger(n)&&n>=0)||counts.reduce((a,b)=>a+b,0)!==80||r.wins+r.draws*.5<49)return false;
+  return Object.keys(window.DeckPlanAI.INITIAL).every(k=>{
+    const v=r.plans?.[k];
+    return Array.isArray(v)&&v.length===5&&v.every(Number.isFinite);
+  });
+}
 function pendingChampion(){
   const r=store.get('nightmareSandboxTraining',null);
+  if(!validNightmareEvidence41(r))return null;
   return r&&r.mode==='EXPERIMENTAL_UNCERTIFIED'&&r.rulesHash===PRETRAINED_BRAIN.rulesHash&&r.upgraded&&!r.adopted&&r.plans?r:null;
 }
 function labIdleText(){
   const r=store.get('nightmareSandboxTraining',null);
+  if(r?.adopted&&r.rulesHash===PRETRAINED_BRAIN.rulesHash)return 'Dernier entraînement terminé. Challenger adopté après validation.';
   if(pendingChampion())return `Dernier entraînement : le challenger a battu le champion (${r.wins} V / ${r.losses} D / ${r.draws} N sur ${r.validationMatches}). Vous pouvez l’adopter.`;
-  if(r&&r.rulesHash===PRETRAINED_BRAIN.rulesHash&&!r.upgraded)return `Dernier entraînement : le champion actuel est resté le plus fort (${r.wins} V / ${r.losses} D / ${r.draws} N sur ${r.validationMatches}).`;
+  if(r&&r.rulesHash===PRETRAINED_BRAIN.rulesHash&&!r.upgraded)return `Dernier entraînement · seuil de promotion non atteint (${r.wins} V / ${r.losses} D / ${r.draws} N sur ${r.validationMatches}).`;
   return 'Prêt : 300 auto-duels puis 80 duels de validation contre le champion actuel.';
 }
 function journalEvolutionText(){
@@ -12280,7 +12319,9 @@ function labScreen(){
   adopt.onclick=()=>{
     const r=pendingChampion();if(!r||running){adopt.hidden=true;return;}
     const previous=store.get('championBrain',null);
-    if(previous)store.set('championBrainPrevious',previous);
+    if(previous&&!store.set('championBrainPrevious',previous)){
+      toast('Sauvegarde du champion précédent impossible. Adoptez le nouveau après avoir libéré de la place.',4000);return;
+    }
     const next={rulesHash:PRETRAINED_BRAIN.rulesHash,weights:S.brain.weights||PRETRAINED_BRAIN.weights,plans:r.plans,
       matches:(S.brain.matches||PRETRAINED_BRAIN.trainingMatches)+r.matches,
       validation:{wins:r.wins,losses:r.losses,ties:r.draws,series:r.validationMatches},origin:'lab',trainedAt:r.date};
@@ -12400,10 +12441,15 @@ function labScreen(){
       if(result.cancelled){stat.textContent=`Entraînement interrompu après ${result.done} duels ; champion inchangé.`;return;}
       if(!NIGHTMARE_TRAINING_CERTIFIED){
         const sandboxReport={rulesHash:PRETRAINED_BRAIN.rulesHash,mode:'EXPERIMENTAL_UNCERTIFIED',date:new Date().toISOString(),matches:result.matches,validationMatches:result.validationMatches,wins:result.wins,losses:result.losses,draws:result.draws,incompleteValidation:result.incompleteValidation,upgraded:result.upgraded,plans:result.upgraded?result.plans:null,adopted:false,runSeed:result.runSeed};
-        store.set('nightmareSandboxTraining',sandboxReport);
+        if(!store.set('nightmareSandboxTraining',sandboxReport)){
+          stat.textContent='Enregistrement impossible. Libérez de la place avant de relancer. Le champion est conservé.';return;
+        }
+        if(result.upgraded&&!pendingChampion()){
+          stat.textContent='Validation incomplète. Le champion est conservé.';return;
+        }
         stat.textContent=result.upgraded
           ?`${result.matches} auto-duels · validation : ${result.wins} victoires, ${result.losses} défaites, ${result.draws} égalités. Le challenger bat le champion : vous pouvez l’adopter.`
-          :`${result.matches} auto-duels · validation : ${result.wins} victoires, ${result.losses} défaites, ${result.draws} égalités. Le champion actuel reste le plus fort ; rien n’est modifié.`;
+          :`${result.matches} auto-duels · validation : ${result.wins} victoires, ${result.losses} défaites, ${result.draws} égalités. Seuil de promotion non atteint. Champion conservé.`;
         if(adopt.isConnected)adopt.hidden=!result.upgraded;
         if(result.upgraded&&S.forgeAuto)autoAdopt=true;
         return;

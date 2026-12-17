@@ -22,7 +22,7 @@ jobs:
       - name: Vérifier le moteur embarqué et les règles
         run: |
           set -euo pipefail
-          if test -f native/prime_v2941_runtime.html; then export PRIME_RUNTIME=prime_v2941_runtime.html; fi
+          export PRIME_RUNTIME=prime_v2941_runtime.html
           node native/extract_engine.cjs --check
           node native/semantic_oracle_runner.cjs
           node native/card_lifecycle_oracles.cjs
@@ -48,12 +48,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/assets
           gh release download prime-v2.5.4 --pattern '7Gigs-PRIME-2.5.4.apk' --dir /tmp/assets
-          if test -f native/prime_v2941_runtime.html; then
-            python3 native/build_ota_content.py --source native/prime_v2941_runtime.html --version 2.9.41 --version-code 29041 --out /tmp/assets
-          else
-            cp updates/latest.json /tmp/assets
-            gh release download prime-content-v2.9.40 --pattern 'prime-content-v2.9.40.zip' --dir /tmp/assets
-          fi
+          python3 native/build_ota_content.py --source native/prime_v2941_runtime.html --version 2.9.41 --version-code 29041 --out /tmp/assets
           python3 ios/prepare_web.py --apk /tmp/assets/*.apk --published /tmp/assets/*.zip --manifest /tmp/assets/latest.json --out /tmp/web
           python3 ios/prepare_pwa.py /tmp/web
           node --check /tmp/web/sw.js
@@ -61,6 +56,14 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium webkit
           node ios/pwa_smoke.cjs /tmp/web
+          node native/home_2941.test.cjs /tmp/web
+      - name: Archiver les écrans de test avec les cartes déjà intégrées
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecrans-accueil
+          path: /tmp/ux41
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: 7Gigs-PRIME-2.9.41-Web
@@ -405,7 +408,7 @@ jobs:
           set -euo pipefail
           node native/novice_qa_agent.cjs /tmp/prime-ota /tmp/novice
           node native/novice_qa_rage.cjs /tmp/prime-ota /tmp/novice-rage
-          cat /tmp/novice-rage/*.md | head -c 10000 || true
+          head -c 10000 /tmp/novice-rage/novice-rage-report.md
       - name: Conserver les preuves
         if: always()
         uses: actions/upload-artifact@v4
@@ -456,7 +459,7 @@ jobs:
           JAR="$ANDROID_HOME/platforms/android-35/android.jar"
           mkdir -p "$D/classes" "$D/dex"
           # The candidate uses a separate Android sandbox, not the stable app.
-          sed 's/BASE_CONTENT_CODE = 25004/BASE_CONTENT_CODE = 29041/' native/PrimeUpdater255Activity.java > "$D/PrimeUpdater255Activity.java"
+          sed 's/BASE_CONTENT_CODE = 25004/BASE_CONTENT_CODE = 29041/;s/runOnUiThread(()->chooseUpdate());/runOnUiThread(()->new AlertDialog.Builder(PrimeUpdater255Activity.this).setTitle("7 Gigs 2.9.41 · Test").setMessage("Installation de test indépendante. Les mises à jour de la version stable restent séparées.").setPositiveButton("Fermer",null).show());/' native/PrimeUpdater255Activity.java > "$D/PrimeUpdater255Activity.java"
           javac -encoding UTF-8 -source 8 -target 8 -cp "$JAR" -d "$D/classes" "$D/PrimeUpdater255Activity.java"
           (cd "$D/classes" && jar cf "$D/classes.jar" .)
           "$BT/d8" --lib "$JAR" --min-api 26 --output "$D/dex" "$D/classes.jar"
@@ -531,3 +534,74 @@ jobs:
             /tmp/hq-shell/7Gigs-PRIME-2.9.41-TEST.apk
             /tmp/hq-shell/SHA256SUMS.txt
           if-no-files-found: error
+  appareil:
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: 7Gigs-PRIME-2.9.41-Android
+          path: /tmp/android
+      - name: Vérifier l’archive signée
+        run: |
+          cd /tmp/android
+          sha256sum --check SHA256SUMS.txt
+          mkdir /tmp/captures
+      - name: Autoriser l'emulateur Android
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Premier démarrage sans réseau sur émulateur Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb install /tmp/android/7Gigs-PRIME-2.9.41-TEST.apk
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb logcat -c
+            adb shell am start -W -n dev.septgigs.neonarena.prime2941test/dev.septgigs.neonarena.prime.PrimeUpdater255Activity --ez offlineQa true
+            sleep 35
+            adb exec-out screencap -p > /tmp/captures/accueil.png
+            adb logcat -d -s 7Gigs-PRIME AndroidRuntime | tee /tmp/captures/boot.txt
+            grep -q 'PRIME_2941_UI_PASS' /tmp/captures/boot.txt
+            grep -q 'OFFLINE_FR_QA_PASS:150/150:' /tmp/captures/boot.txt
+            grep -q 'PRIME_2941_HD_PASS' /tmp/captures/boot.txt
+            adb shell input swipe 380 1550 380 440 650
+            sleep 2
+            adb exec-out screencap -p > /tmp/captures/commandes.png
+            adb shell pidof dev.septgigs.neonarena.prime2941test
+      - name: Contrôler le rendu de la première visite sur le profil de test
+        if: always()
+        run: |
+          if [ -f /tmp/captures/accueil.png ]; then
+            python3 -m pip install --quiet Pillow
+            python3 - <<'PY'
+          from PIL import Image
+          import base64,io
+          for name in ['accueil','commandes']:
+              try:
+                  im=Image.open('/tmp/captures/'+name+'.png').convert('RGB')
+              except FileNotFoundError:
+                  continue
+              im.thumbnail((448,970))
+              out=io.BytesIO()
+              im.save(out,format='JPEG',quality=84)
+              value=base64.b64encode(out.getvalue()).decode()
+              for i in range(0,len(value),2048):
+                  print('QA_VISUAL_'+name+' '+value[i:i+2048])
+          PY
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preuve-android-15
+          path: /tmp/captures
+          if-no-files-found: warn

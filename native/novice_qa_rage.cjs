@@ -379,7 +379,7 @@ function md(){
   const passes=report.scenarios.filter(x=>x.status==='PASS').length;
   const fails=report.scenarios.length-passes;
   const count=sev=>report.issues.filter(x=>x.severity===sev).length;
-  const lines=['# NOVICE RAGE — Audit hostile PRIME 2.7.8','','**Seed :** '+seed+' — **Date :** '+report.startedAt,
+  const lines=['# NOVICE RAGE — Audit hostile '+report.target,'','**Seed :** '+seed+' — **Date :** '+report.startedAt,
     '**Scénarios :** '+passes+' réussis / '+fails+' en échec.',
     '**Défauts :** '+count('critical')+' critiques, '+count('major')+' majeurs, '+count('minor')+' mineurs, '+count('advice')+' conseils.',
     '**Politique :** un défaut critique ou majeur fait échouer le contrôle qualité. Un workflow rouge est volontaire si le défaut est confirmé.','','## Défauts prioritaires',''];

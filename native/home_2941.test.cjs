@@ -17,7 +17,7 @@ const server=http.createServer((req,res)=>{
     const url='http://127.0.0.1:'+server.address().port+'/index.html';
     browser=await chromium.launch();
     const results=[];
-    for(const [width,height] of [[320,640],[390,844],[844,390],[1280,800]]){
+    for(const [width,height] of [[320,640],[390,844],[768,1024],[844,390],[1280,800]]){
       const ctx=await browser.newContext({viewport:{width,height},isMobile:width<1000,hasTouch:width<1000});
       const page=await ctx.newPage(),errors=[];
       page.setDefaultTimeout(7500);
@@ -28,12 +28,12 @@ const server=http.createServer((req,res)=>{
         const el=s=>document.querySelector(s),r=s=>el(s).getBoundingClientRect();
         const c=r('#storyLaunch'),hit=document.elementFromPoint(c.left+c.width/2,c.top+c.height/2);
         return {width:innerWidth,height:innerHeight,storyBottom:Math.ceil(c.bottom),
-          reachable:!!hit?.closest('#storyLaunch'),duelTop:Math.floor(r('.hub-play-card').top),
+          storyWidth:c.width,reachable:!!hit?.closest('#storyLaunch'),duelTop:Math.floor(r('.hub-play-card').top),
           labTop:Math.floor(r('.hub-lab41').top),overflow:el('.hub-home').scrollWidth-el('.hub-home').clientWidth,
           clipped:[...document.querySelectorAll('.hub-home button')].filter(b=>b.scrollWidth>b.clientWidth+4).map(b=>b.innerText)};
       });
       console.log(JSON.stringify(data));results.push(data);
-      assert(data.reachable&&data.overflow<=1&&data.storyBottom<=height);
+      assert(data.reachable&&data.overflow<=1&&data.storyBottom<=height&&data.storyWidth>=140);assert.deepEqual(data.clipped,[]);
       if(height>width)assert(data.duelTop+45<=height&&data.labTop+45<=height);
       await page.screenshot({path:out+'/accueil-'+width+'.png'});
       await page.click('[data-open-home-menu]');await page.keyboard.press('Escape');
@@ -53,6 +53,25 @@ const server=http.createServer((req,res)=>{
       });
       await page.waitForTimeout(360);assert.equal(await page.locator('#collectionSearch').count(),0);
       await page.goto(url);
+      const verifyCandidate=async change=>{
+        await page.evaluate(diff=>{
+          const record={mode:'EXPERIMENTAL_UNCERTIFIED',rulesHash:'v2.1.2-six-cards-2026-11-19',
+            matches:300,validationMatches:80,wins:49,draws:0,losses:31,upgraded:true,
+            incompleteValidation:0,plans:window.DeckPlanAI.INITIAL,...diff};
+          localStorage.setItem('septgigs.nightmareSandboxTraining',JSON.stringify(record));
+        },change);
+        await page.click('[data-nav="lab"]');
+        const visible=await page.locator('#labAdopt').isVisible();
+        await page.goto(url);
+        return visible;
+      };
+      if(width===390){
+        assert(await verifyCandidate({}));
+        assert(!await verifyCandidate({wins:48,losses:32}));
+        assert(!await verifyCandidate({incompleteValidation:1}));
+        assert(!await verifyCandidate({plans:{}}));
+        assert(!await verifyCandidate({wins:50,losses:31}));
+      }
       const saved=await page.evaluate(()=>{
         const player={deck:[],hand:[],legends:[],field:[]};
         const raw=JSON.stringify({schema:230,state:{phase:'main',active:0,turn:5,seed:914,uid:2,players:[player,player],log:[]}});
