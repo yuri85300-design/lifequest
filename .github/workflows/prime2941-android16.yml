@@ -1,0 +1,102 @@
+name: PRIME 2.9.41 · essai indépendant du même APK sous Android 16
+on:
+  push:
+    branches: ['qa/prime-2941']
+    paths: ['.github/workflows/prime2941-android16.yml']
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Exécution de prime2941-qa ayant construit le paquet TEST
+        required: true
+        type: string
+        default: '50036089857'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  rotation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: 7Gigs-PRIME-2.9.41-Android
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.source_run || '50036089857' }}
+          path: /tmp/android
+      - name: Vérifier le paquet de test et préparer les captures
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/android
+          sha256sum 7Gigs-PRIME-2.9.41-TEST.apk
+          sha256sum --check SHA256SUMS.txt
+          mkdir /tmp/rotation
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          cat >/tmp/rotation-test.sh <<'SCRIPT'
+          set -euo pipefail
+          package=dev.septgigs.neonarena.prime2941test
+          activity=$package/dev.septgigs.neonarena.prime.PrimeUpdater255Activity
+          cd /tmp/rotation
+          adb install /tmp/android/7Gigs-PRIME-2.9.41-TEST.apk
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 0
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb logcat -c
+          adb shell am start -W -n "$activity"
+          sleep 12
+          adb shell pidof "$package"
+          adb exec-out screencap -p > portrait.png
+          adb shell settings put system user_rotation 1
+          sleep 6
+          adb shell pidof "$package"
+          adb exec-out screencap -p > paysage.png
+          python3 - <<'PY'
+          import struct
+          for name in ['portrait','paysage']:
+              with open(name+'.png','rb') as f:
+                  assert f.read(8)==b'\x89PNG\r\n\x1a\n'
+                  f.read(8)
+                  w,h=struct.unpack('>II',f.read(8))
+              print(name,w,h)
+              assert (w<h if name=='portrait' else w>h)
+          PY
+          adb logcat -d -s 7Gigs-PRIME AndroidRuntime | tee lancement.txt
+          grep -q ACTIVE_PRIME_CONTENT=29041 lancement.txt
+          if grep -Eq 'FATAL EXCEPTION|WebView renderer stopped' lancement.txt; then exit 1; fi
+          adb shell am force-stop "$package"
+          adb logcat -c
+          adb shell am start -W -n "$activity" --ez offlineQa true
+          for i in $(seq 1 36); do
+            adb logcat -d -s 7Gigs-PRIME > controle.txt
+            if grep -q PRIME_2941_HD_PASS controle.txt && grep -q OFFLINE_FR_QA_PASS:150/150: controle.txt; then break; fi
+            sleep 2
+          done
+          cat controle.txt
+          grep -q PRIME_2941_HD_PASS controle.txt
+          grep -q OFFLINE_FR_QA_PASS:150/150: controle.txt
+          adb shell pidof "$package"
+          SCRIPT
+      - name: Démarrage hors ligne, rotation et reprise après arrêt
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          ram-size: 3072M
+          heap-size: 512M
+          emulator-boot-timeout: 360
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: bash /tmp/rotation-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rotation-android-16
+          path: /tmp/rotation
+          if-no-files-found: warn
