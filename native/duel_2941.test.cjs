@@ -20,6 +20,10 @@ const server=http.createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':'application/javascript'});
     return res.end(fs.readFileSync(path.join(root,'ai-worker.js')));
   }
+  if(/^\/images_vf\/[a-z0-9-]+\.webp$/.test(name)){
+    const img=path.join(root,name.slice(1));
+    if(fs.existsSync(img)){res.writeHead(200,{'Content-Type':'image/webp'});return res.end(fs.readFileSync(img));}
+  }
   res.writeHead(404);res.end();
 });
 
@@ -101,6 +105,9 @@ async function run(){
         });
       });
       assert.deepEqual(problems,[],'Controls clipped or obscured at '+width+'x'+height+' '+problems.join(', '));
+      if(process.env.PRIME_CAPTURE_DIR){
+        await page.screenshot({path:path.join(process.env.PRIME_CAPTURE_DIR,'duel-'+width+'.png'),animations:'disabled'});
+      }
       layouts.push([width,height]);
     }
     await page.setViewportSize({width:390,height:844});
