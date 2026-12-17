@@ -116,7 +116,12 @@ function audioTap(){
         await img.decode();if(!img.src.startsWith('blob:'))throw Error('HQ frame not used');
       });
       await mark(slot);
-      if(slot==='establish')await tap('#cinemaSound');
+      if(slot==='establish'){
+        await tap('#cinemaSound');
+        await wait(2650);
+        for(const ms of [330,510,0]){await tap('#knock43');await wait(ms);}
+        ms=3100;
+      }
       await wait(ms);
       if(slot==='pre_duel')return;
       await tap('#cinemaNext');

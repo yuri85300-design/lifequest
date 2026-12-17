@@ -99,6 +99,16 @@ async function run(browser,origin,width,height){
     assert.equal(await page.locator('#cinemaAuto').getAttribute('aria-pressed'),'false');
     assert.equal(await page.evaluate(()=>window.filmQA.notes),0,'Sound must start muted');
     if(width===390){
+      await page.locator('#expand43').click();
+      await page.locator('dialog[open] img').evaluate(i=>i.decode());
+      await page.locator('dialog button').click();
+      for(let i=1;i<=3;i++){
+        await page.locator('#knock43').click();
+        assert.equal(await page.locator('#knock43 .lit43').count(),i);
+      }
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('septgigs.storyKnocks43')).signal),true);
+      assert.equal(await choice(),undefined);
+      await snap('knocks');
       await tap('Auto');
       assert.equal(await page.locator('#cinemaAuto').getAttribute('aria-pressed'),'true');
       await frame('arrival').waitFor({timeout:13000});
@@ -109,12 +119,17 @@ async function run(browser,origin,width,height){
     await check('arrival');
     await tap('Back');await check('establish');
     await tap('Next');await check('arrival');
-    await tap('Next');await check('event');await snap('event');
+    await tap('Next');await check('event');
+    if(width===390){
+      await page.reload();await page.locator('#storyLaunch').click();await check('event');
+    }
+    await page.waitForTimeout(410);await snap('event');
     await tap('Next');await check('lesson');
     await tap('Next');await check('decision');
     await tap('Next');await page.locator('[data-narrative-choice]').first().waitFor();
     assert.equal(await page.locator('[data-narrative-choice]').count(),2);
     assert.equal(await choice(),undefined,'The player must make their own decision');
+    await page.evaluate(async()=>Promise.all([...document.querySelectorAll('.story-preview-card img')].map(i=>{i.loading='eager';return i.decode();})));
     await snap('decision');
     if(width===390){
       await open();

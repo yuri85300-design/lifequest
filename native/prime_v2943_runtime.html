@@ -2492,6 +2492,30 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
  .story-film-screen .story-film-copy h2{font-size:20px}
  .story-film-copy button[data-narrative-choice]{font-size:15px;min-height:42px;padding:6px 9px}
 }
+.cine43 #knock43[hidden]{display:none}
+.cine43 #knock43{position:absolute;z-index:2;bottom:12%;right:5%;gap:11px;border:1px solid #ffcd7a;color:#ffe5af;background:#0a121de8;box-shadow:0 3px 14px #060e19b0;padding:6px 14px;font-size:16px}
+.cine43 #knock43:disabled{opacity:1;color:#9ff4e3;border-color:#76ebd2}
+#knock43 span{display:flex;gap:6px}
+#knock43 i{display:block;width:9px;height:9px;border-radius:50%;border:1px solid currentColor}
+#knock43 i.lit43{background:currentColor;box-shadow:0 0 9px currentColor}
+@media(orientation:portrait){.cine43 #knock43{bottom:15%}}
+.cine43[data-phase=pre] .ident43 small{max-width:29em;letter-spacing:.045em;font-size:11px;color:#ffdfaa}
+.cine43 .heading43 small{text-transform:none;letter-spacing:.08em;font-size:12px}
+.cine43 .plate43 #expand43{position:absolute;z-index:3;top:7px;right:9px;min-width:42px;padding:4px;color:#fff4df;background:#07131ec9}
+.location43{max-width:calc(100% - 78px)}
+.cine43 .picture43 img{mask-image:linear-gradient(to bottom,transparent 0,#000 10%,#000 85%,transparent 100%)}
+@media (orientation:portrait){
+ .cine43 .picture43.wide43{top:50%;height:min(78%,62vw);translate:0 -50%}
+ .cine43 .picture43.wide43 img{object-fit:cover;mask-image:linear-gradient(to bottom,transparent,#000 10%,#000 86%,transparent)}
+ .cine43 .picture43.wide43[data-hero="right"] img{object-position:68% 50%}
+ .cine43 .picture43.wide43[data-hero="left"] img{object-position:32% 50%}
+ .cine43 .heading43 small{font-size:11px}
+}
+.cine43 dialog{position:absolute;inset:0;padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;background:#030810f8}
+.cine43 dialog::backdrop{background:#030810fb}
+.cine43 dialog img{width:100%;height:100%;object-fit:contain}
+.cine43 dialog button{position:absolute;top:calc(10px + var(--safe-t));right:14px;color:#ffdea1;border:1px solid #ffd58388;background:#0a131de0}
+.story-film-copy button[data-narrative-choice]{box-shadow:none;border:1px solid #506e83}
 </style></head>
 <body><div id="app"></div>
 <script>
@@ -3129,7 +3153,7 @@ function script43(c,index,phase,choice,state,tip,enemy){
   const lines=[
     // 01 · Watson
     [
-      ['SYSTEM','Sous les rails de Kabuki, quelqu’un frappe trois coups contre la tôle. Tu réponds du bout des doigts. Trois coups.'],
+      ['SYSTEM','Sous les rails de Kabuki, trois coups résonnent dans un conteneur scellé. Quelqu’un attend ta réponse.'],
       ['SYSTEM','Les portes du conteneur cèdent. Personne. Ton bracelet vibre. C’est ton propre numéro qui t’appelle.'],
       ['MARA','Mara Vex. Le cargo qui transportait cette caisse vient de disparaître. Rejoins-moi au bar. Surtout, ne raccroche pas.'],
       ['MARA','Ce fragment trouvé sous la bâche, Iris sait le lire. Elle facture à la minute. Réfléchis avant de vendre ta meilleure carte.'],
@@ -3607,6 +3631,24 @@ function effects43(canvas){
       }
       return ctx;
     }
+    // A dull impact followed by the shorter, hollow resonance of the metal shell.
+    function knock(offset=0){
+      if(doc?.hidden)return;
+      try{
+        const ctx=audio||open();if(!ctx)return;
+        if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+        const at=ctx.currentTime+offset+.008;
+        for(const [hz,level,life] of [[152,.128,.16],[437,.038,.12],[914,.022,.055]]){
+          const osc=ctx.createOscillator(),v=ctx.createGain();
+          osc.frequency.setValueAtTime(hz*1.52,at);osc.frequency.exponentialRampToValueAtTime(hz,at+.013);
+          v.gain.setValueAtTime(.00001,at);v.gain.exponentialRampToValueAtTime(level,at+.003);
+          v.gain.exponentialRampToValueAtTime(.00001,at+life);
+          osc.connect(v);v.connect(ctx.destination);
+          osc.start(at);osc.stop(at+life+.006);
+          osc.onended=()=>{osc.disconnect();v.disconnect();};
+        }
+      }catch(_){}
+    }
     function play(model,beat,step=0){
       if(doc?.hidden)return stop();
       try{
@@ -3648,6 +3690,7 @@ function effects43(canvas){
           [45,62,4,[4,8,7,9,7,4],[0,1.5,2,4,5,6.5]]
         ][model.act-1]||[45,66,4,[4,7,2],[0,2,4]];
         const slot=beat.slot||model.phase;
+        if(beat.tap43)for(const dt of [.33,.61,1.05])knock(dt);
         const victory=slot==='win',loss=slot==='loss',tension=slot==='pre_duel'||slot==='event';
         const coast=/Pacifica|Westbrook/i.test(model.place);
         const steel=/Domingo|Dogtown|Corpo|China/i.test(model.place);
@@ -3712,7 +3755,7 @@ function effects43(canvas){
         });
       }catch(_){stop();}
     }
-    return {play,stop};
+    return {play,stop,knock};
   }
 
   // A player can switch packs between shots. Resolve the URL at display time.
@@ -3725,6 +3768,7 @@ function effects43(canvas){
   function makeModel(chapter,index,phase,choice,state,tip,enemy){
     if(!chapter||!Number.isInteger(index)||index<0||index>14||!['intro','pre','win','loss','inter'].includes(phase))return null;
     const beats=script43(chapter,index,phase,choice,state,tip,enemy);
+    if((phase==='intro'&&['signal','road'].includes(chapter.id))||(chapter.id==='sepulcre'&&['win','loss'].includes(phase)))beats[0].tap43=true;
     for(const beat of beats)beat.art=frame43(chapter.id,beat.slot);
     return {id:chapter.id,chapter:index+1,phase,place:chapter.place,title:chapter.title,act:chapter.act,theme:chapter.theme,
       label:ACTS[index],speaker:SPEAKER[index],beats,enemy,key:'cinema-'+chapter.id+'-'+phase,choice};
@@ -3770,6 +3814,9 @@ function effects43(canvas){
         <main class="stage43 ${model.chapter===1?'opening42':''}">
           <div class="plate43">
             <div class="wash43"></div><div class="picture43"></div><canvas aria-hidden="true"></canvas>
+            <button type="button" id="expand43" aria-label="Voir l’illustration entière">${icon('M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6')}</button>
+            <dialog aria-label="Illustration en plein écran"><img alt=""><button type="button">Fermer ×</button></dialog>
+            <button type="button" id="knock43" hidden aria-label="Frapper trois fois en réponse"></button>
             <div class="location43"><span>${icon('M12 21S5 14 5 9a7 7 0 1 1 14 0c0 5-7 12-7 12ZM9.7 9a2.3 2.3 0 1 0 4.6 0 2.3 2.3 0 1 0-4.6 0')}</span>${esc(model.place)}</div>
           </div>
           <section class="talk43" role="group" aria-label="Dialogue">
@@ -3798,9 +3845,43 @@ function effects43(canvas){
       const s=active={step:start,auto:false,typing:false,fx:effects43(get('canvas'))};
       const next=get('#cinemaNext'),back=get('#cinemaBack'),aut=get('#cinemaAuto'),sound=get('#cinemaSound');
       const line=get('#line43'),reply=get('#reply43'),box=get('#cinemaLine');
+      const rap=get('#knock43'),echo=store.get('storyKnocks43',{})||{};
+      if(model.id==='mask'&&phase==='intro'&&echo.signal===true)model.beats[1].text='C’est moi, la voix du quai. Les trois coups, c’est notre code de relève. Tu m’as répondu. Alors j’ai attendu dans le noir.';
+      if(model.id==='road'&&phase==='intro'&&echo.signal===true)model.beats[0].text='En plein désert, une passagère du camion frappe sur la vitre. Trois coups. Le même rythme que sur la tôle à Kabuki.';
+      function knockLabel(){
+        rap.innerHTML=(s.knocks===3?'Réponse envoyée':'Frapper')+' <span aria-hidden="true">'+[0,1,2].map(n=>'<i class="'+(n<s.knocks?'lit43':'')+'"></i>').join('')+'</span>';
+        rap.disabled=s.knocks===3;
+        rap.setAttribute('aria-label',s.knocks===3?'Réponse envoyée':'Frapper en réponse, '+s.knocks+' sur 3');
+      }
+      rap.onclick=()=>{
+        if(!live()||!beat().tap43||s.knocks>=3)return;
+        pause();finishLine();
+        if(prefs().sound)score.knock();
+        s.knocks++;knockLabel();
+        if(!reduced())rap.animate?.([{boxShadow:'0 0 0 0 #ffda7cbb'},{boxShadow:'0 0 0 13px #ffda7c00'}],{duration:280});
+        if(s.knocks!==3)return;
+        const id=model.id;
+        const line=id==='signal'?'Un grésillement, puis une voix. « Reste avec moi. Ouvre. »':
+          id==='road'?'La passagère colle son badge à la vitre. Quai 07. Elle te montre le camion de tête.':
+          phase==='loss'?'Je t’entends. Je vais chercher les autres. Reviens quand tu es prêt.':
+          echo.signal&&echo.road?'La première fois, j’étais seule dans la caisse. La deuxième, on était onze dans le camion. Écoute le quai, maintenant.':
+          echo.signal?'Je reconnaîtrais ce rythme entre mille. C’est toi qui m’as répondu à Kabuki.':'Je t’entends. Je croyais que la ligne était coupée. Merci de l’avoir laissée ouverte.';
+        if(id!=='sepulcre'){echo[id]=true;store.set('storyKnocks43',{signal:echo.signal===true,road:echo.road===true});}
+        beat().after=line;beat().afterWho=id==='sepulcre'?'NOOR':'SYSTEM';
+        reply.textContent=line;reply.hidden=false;reply.setAttribute('aria-live','polite');
+        box.setAttribute('aria-label',beat().text+' '+line);
+        box.scrollTop=box.scrollHeight;
+      };
       const picture=get('.picture43'),wash=get('.wash43'),portrait=get('#portrait43');
       const live=()=>active===s&&screen.isConnected,beat=()=>model.beats[s.step];
       const reduced=()=>app.classList.contains('prime-quiet-motion')||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const lightbox=get('dialog');
+      get('#expand43').onclick=()=>{
+        pause();
+        const full=lightbox.querySelector('img');full.src=frame43(model.id,beat().slot);full.alt=model.title+' · '+model.place;
+        if(lightbox.showModal)lightbox.showModal();else lightbox.setAttribute('open','');
+      };
+      lightbox.onclick=()=>{if(lightbox.close)lightbox.close();else lightbox.removeAttribute('open');};
       const soundLabel=()=>{
         const on=prefs().sound;
         sound.setAttribute('aria-pressed',String(on));
@@ -3829,6 +3910,7 @@ function effects43(canvas){
       function show(){
         if(!live())return;
         clearTimeout(s.timer);clearTimeout(s.wait);
+        s.knocks=0;rap.hidden=!beat().tap43;knockLabel();
         if(phase==='intro')store.set('storyBookmark43',{id:model.id,step:s.step});
         if(s.step===last)pause();
         const b=beat(),[name,hue,cell]=roles43[b.who]||roles43.SYSTEM;
@@ -3841,6 +3923,8 @@ function effects43(canvas){
         const paint=()=>{
           if(!live()||beat()!==b||picture.firstElementChild!==img)return;
           wash.style.backgroundImage='url("'+img.src+'")';
+          picture.classList.toggle('wide43',img.naturalWidth/img.naturalHeight>1.8);
+          picture.dataset.hero=b.slot==='event'||b.slot==='lesson'?'right':b.slot==='choice_a'?'left':'center';
           img.classList.add('decoded43');
         };
         img.onload=paint;
@@ -3849,7 +3933,7 @@ function effects43(canvas){
         picture.replaceChildren(img);
         s.fx.play(model,b,s.step);
         get('#cinemaSpeaker').textContent=name;
-        get('#source43').textContent=b.who==='SYSTEM'?'Acte '+pad(model.act):b.who==='NOOR'?'Quai 07':b.who==='SIGNAL'?'Protocole':'Liaison';
+        get('#source43').textContent=phase==='pre'&&model.enemy?model.enemy:b.who==='SYSTEM'?'Acte '+pad(model.act):b.who==='NOOR'?'Quai 07':b.who==='SIGNAL'?'Protocole':'Liaison';
         portrait.classList.toggle('stamp43',!cell);portrait.style.backgroundPosition=cell||'';
         portrait.textContent=cell?'':chapter;
         get('#cinemaCounter').textContent=pad(s.step+1)+' / '+pad(last+1);
@@ -3863,7 +3947,7 @@ function effects43(canvas){
         box.scrollTop=0;line.textContent='';reply.hidden=true;reply.textContent='';
         if(b.after){
           const label=document.createElement('b');
-          label.textContent=b.afterWho==='TRACE'?'Choix précédent':b.afterWho==='SYSTEM'?'Décision':roles43[b.afterWho]?.[0]||'';
+          label.textContent=b.afterWho==='TRACE'?'Choix précédent':b.afterWho==='SYSTEM'?(b.tap43?'Écho':'Décision'):roles43[b.afterWho]?.[0]||'';
           reply.append(label,document.createTextNode(b.after));
         }
         box.setAttribute('aria-label',[name,b.text,b.after].filter(Boolean).join('. '));
@@ -3910,7 +3994,7 @@ function effects43(canvas){
       };
       s.pause=()=>{if(document.hidden)pause();};
       s.key=e=>{
-        if(!live()||app.querySelector('.scrim')||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
+        if(!live()||lightbox.open||app.querySelector('.scrim')||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
         if(e.key==='ArrowLeft')back.click();else if(e.key==='ArrowRight')advance();else return;
         e.preventDefault();
       };
