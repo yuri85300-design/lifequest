@@ -1,0 +1,78 @@
+name: PRIME 2.9.44 · Les Cendres du Signal
+on:
+  push:
+    branches: ['qa/immersion-2944']
+    paths-ignore: ['docs/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Construire uniquement le contenu et contrôler le moteur
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/evidence /tmp/old /tmp/input
+          export PRIME_RUNTIME=prime_v2944_runtime.html
+          python3 native/pack_2944.py /tmp/new
+          node native/extract_engine.cjs --check
+          node native/version_consistency_291.cjs native/$PRIME_RUNTIME 2.9.44
+          node native/semantic_oracle_runner.cjs > /tmp/evidence/oracles.txt
+          grep 'SEMANTIC ORACLES' /tmp/evidence/oracles.txt
+          node native/card_lifecycle_oracles.cjs
+          node native/metal_2941.test.cjs
+          node native/nightmare_training_contract.cjs
+          python3 native/audit_ota_guard.py
+      - name: Reprendre les sauvegardes de la version déjà distribuée
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download prime-content-v2.9.40 -p prime-content-v2.9.40.zip -D /tmp/input
+          gh release download prime-v2.5.4 -p 7Gigs-PRIME-2.5.4.apk -D /tmp/input
+          cd /tmp/input
+          echo '502b4fc721b729c23b0069e8ab59cadfd718cb363facfd5bd9322ae3b8cd55d5  prime-content-v2.9.40.zip' | sha256sum -c -
+          echo '811085ce23b0af204caadd0614019575161c9678e51228337a3e90a23cfdca39  7Gigs-PRIME-2.5.4.apk' | sha256sum -c -
+          unzip -q prime-content-v2.9.40.zip -d /tmp/old
+          unzip -q 7Gigs-PRIME-2.5.4.apk 'assets/www/images_vf/*'
+          test "$(find assets/www/images_vf -type f -name '*.webp' | wc -l)" = 150
+          cp -a assets/www/images_vf /tmp/new/
+          cp -a assets/www/images_vf /tmp/old/
+          cmp /tmp/old/ai-worker.js /tmp/new/ai-worker.js
+          python3 "$GITHUB_WORKSPACE/native/verify_ota_2944.py" /tmp/input/prime-content-v2.9.40.zip /tmp/new | tee /tmp/evidence/activation.txt
+      - name: Préparer Chromium
+        run: |
+          npm install --no-package-lock --no-save playwright@1.56.1 axe-core@4.10.3
+          npx playwright install --with-deps chromium
+      - name: Vérifier chaque écran et les chargements depuis le même stockage
+        run: |
+          set -euo pipefail
+          export PRIME_CAPTURE_DIR=/tmp/evidence
+          failed=0
+          node native/cinema_capture_2944.cjs /tmp/new /tmp/evidence updates/story-film-44 2>&1 | tee /tmp/evidence/capture.txt || failed=1
+          for suite in cinema_2943 visual_2942 duel_2941 home_2941 story_2941 athena_2941; do
+            node native/$suite.test.cjs /tmp/new /tmp/evidence | tee /tmp/evidence/$suite.txt || failed=1
+          done
+          PRIME_MIGRATE_2942=1 PRIME_EXPECT_RECAP=1 node native/upgrade_data_291.cjs /tmp/old /tmp/new | tee /tmp/evidence/migration.json || failed=1
+          node native/story_consequences_2944.test.cjs /tmp/new updates/story-film-44 | tee /tmp/evidence/story.jsonl || failed=1
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: controles-extension-2944
+          path: /tmp/evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-2944
+          path: |
+            /tmp/new/prime-content-v2.9.44.zip
+            /tmp/new/latest.json
+          if-no-files-found: error
