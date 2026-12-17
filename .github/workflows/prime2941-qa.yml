@@ -48,6 +48,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/assets
           gh release download prime-v2.5.4 --pattern '7Gigs-PRIME-2.5.4.apk' --dir /tmp/assets
+          echo '811085ce23b0af204caadd0614019575161c9678e51228337a3e90a23cfdca39  /tmp/assets/7Gigs-PRIME-2.5.4.apk' | sha256sum -c -
           python3 native/build_ota_content.py --source native/prime_v2941_runtime.html --version 2.9.41 --version-code 29041 --out /tmp/assets
           python3 ios/prepare_web.py --apk /tmp/assets/*.apk --published /tmp/assets/*.zip --manifest /tmp/assets/latest.json --out /tmp/web
           python3 ios/prepare_pwa.py /tmp/web
@@ -56,13 +57,6 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium webkit
           node native/home_2941.test.cjs /tmp/web
-          node - <<'JS'
-          const fs=require('node:fs');
-          for(const [name,w] of [['portrait',390],['paysage',844]]){
-            const data=fs.readFileSync('/tmp/ux41/accueil-'+w+'.png').toString('base64');
-            for(let i=0;i<data.length;i+=2048)console.log('QA_VISUAL_'+name+' '+data.slice(i,i+2048));
-          }
-          JS
           PRIME_TEST_HD=1 node ios/pwa_smoke.cjs /tmp/web
       - name: Archiver les écrans de test avec les cartes déjà intégrées
         uses: actions/upload-artifact@v4
@@ -573,6 +567,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: |
             adb install /tmp/android/7Gigs-PRIME-2.9.41-TEST.apk
+            adb shell settings put secure immersive_mode_confirmations confirmed
             adb shell svc wifi disable
             adb shell svc data disable
             adb logcat -c
@@ -590,27 +585,6 @@ jobs:
             sleep 2
             adb exec-out screencap -p > /tmp/captures/commandes.png
             adb shell pidof dev.septgigs.neonarena.prime2941test
-      - name: Contrôler le rendu de la première visite sur le profil de test
-        if: always()
-        run: |
-          if [ -s /tmp/captures/accueil.png ]; then
-            python3 -m pip install --quiet Pillow
-            python3 - <<'PY'
-          from PIL import Image
-          import base64,io
-          for name in ['accueil','commandes']:
-              try:
-                  im=Image.open('/tmp/captures/'+name+'.png').convert('RGB')
-              except OSError:
-                  continue
-              im.thumbnail((448,970))
-              out=io.BytesIO()
-              im.save(out,format='JPEG',quality=84)
-              value=base64.b64encode(out.getvalue()).decode()
-              for i in range(0,len(value),2048):
-                  print('QA_VISUAL_'+name+' '+value[i:i+2048])
-          PY
-          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

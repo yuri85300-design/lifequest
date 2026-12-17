@@ -39,10 +39,34 @@ async function exercise(engine) {
     await page.goto(url);
     await verify();
     if(process.env.PRIME_TEST_HD==='1'){
+      await page.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:120000});
       await page.goto(url);
+      // Report whether this environment could store the previous Blob format.
+      const legacyBlobs=await page.evaluate(()=>new Promise(resolve=>{
+        const req=indexedDB.open('prime-legacy-blob-probe',1);
+        req.onupgradeneeded=()=>req.result.createObjectStore('probe');
+        req.onerror=()=>resolve('unavailable');
+        req.onsuccess=()=>{
+          const db=req.result;
+          const done=msg=>{db.close();indexedDB.deleteDatabase('prime-legacy-blob-probe');resolve(msg);};
+          try{
+            const tx=db.transaction('probe','readwrite');
+            tx.onabort=()=>done(String(tx.error));tx.oncomplete=()=>done('ok');
+            tx.objectStore('probe').put({nested:new Blob(['test'],{type:'image/webp'})},'one');
+          }catch(e){done(String(e));}
+        };
+      }));
+      console.log('LEGACY_BLOB_SUPPORT',engine.name(),legacyBlobs);
       await page.click('[data-open-home-menu]');
       await page.click('[data-install-hd]');
-      await page.waitForFunction(()=>window.StoryCinema283?.isHQ()&&window.StoryCinema283.artCount()===15,null,{timeout:100000});
+      try{
+        await page.waitForFunction(()=>document.querySelector('[data-hq-retry]')?.hidden===false || (window.StoryCinema283?.isHQ()&&window.StoryCinema283.artCount()===15),null,{timeout:100000});
+        const installed=await page.evaluate(()=>window.StoryCinema283.isHQ()&&window.StoryCinema283.artCount()===15);
+        assert(installed,engine.name()+' campaign installation failed');
+      }catch(e){
+        console.error('HD_STATUS',engine.name(),await page.locator('[data-hq-status]').allTextContents(),errors);
+        throw e;
+      }
       await page.click('[data-close-home-menu]');
     }
     await page.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:120000});

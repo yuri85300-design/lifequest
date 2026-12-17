@@ -2144,6 +2144,8 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
 }
 @media(orientation:landscape) and (max-height:490px){
  #app>.screen.hub-home .hub-hero.hub-story-hero{padding:12px 18px}
+ #app>.screen.hub-home .hub-hero.hub-story-hero::after{background:linear-gradient(90deg,#090f1ef5,#090f1eb0 52%,transparent 93%),linear-gradient(0deg,#070e1dfc 15%,#070e1db5 56%,transparent 83%)}
+ #app>.screen.hub-home .hub-story-hero .hub-title{text-shadow:0 2px 6px #030817}
  #app>.screen.hub-home .hub-story-hero .hub-title{font-size:40px!important;margin-bottom:6px!important}
  .hub-home .hub-top,.hub-home .hub-story-kicker{margin-bottom:6px}
  #app>.screen.hub-home .hub-story-hero .hub-desc{font-size:14px;margin-bottom:8px}
@@ -2669,7 +2671,9 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
     for(const [id,frames] of Object.entries(raw||{})){
       next[id]={};
       for(const [slot,value] of Object.entries(frames)){
-        if(value instanceof Blob){const url=URL.createObjectURL(value);urls.push(url);next[id][slot]=url;}
+        // Existing local packs use Blob objects. WebKit private storage can only persist their bytes.
+        const frame=value instanceof ArrayBuffer?new Blob([value],{type:'image/webp'}):value;
+        if(frame instanceof Blob){const url=URL.createObjectURL(frame);urls.push(url);next[id][slot]=url;}
         else next[id][slot]=value;
       }
     }
@@ -2763,7 +2767,7 @@ html.prime-readable :focus-visible{outline:3px solid #f4d580!important;outline-o
       if(name.startsWith('story-art/')){
         const [,id,slot]=name.split('/'),blob=new Blob([new Uint8Array(buf,start,size)],{type:'image/webp'});
         const url=URL.createObjectURL(blob);try{const im=new Image();im.src=url;await im.decode();if(im.naturalWidth<180||im.naturalHeight<100||im.naturalWidth>2048||im.naturalHeight>2048)throw Error('Dimensions incorrectes : '+name);}finally{URL.revokeObjectURL(url);}
-        (clean[id]||={})[slot.slice(0,-5)]=blob;
+        (clean[id]||={})[slot.slice(0,-5)]=root.Native7Gigs?blob:buf.slice(start,end);
       }
       p=end;
     }
