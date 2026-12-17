@@ -1,0 +1,32 @@
+name: PRIME 2.9.41 · contrôles de la candidate
+on:
+  push:
+    branches: ['qa/prime-2941']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: prime-2941-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  moteur:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Vérifier le moteur embarqué et les règles
+        run: |
+          set -euo pipefail
+          if test -f native/prime_v2941_runtime.html; then export PRIME_RUNTIME=prime_v2941_runtime.html; fi
+          node native/extract_engine.cjs --check
+          node native/semantic_oracle_runner.cjs
+          node native/card_lifecycle_oracles.cjs
+          node native/semantic_mutation_audit.cjs
+          node native/nightmare_training_contract.cjs
+          CHAOS_GAMES=3000 node native/audit_275_chaos.cjs
+          node --test multiplayer/*.test.mjs
