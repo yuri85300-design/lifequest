@@ -47,6 +47,10 @@ jobs:
           activity=$package/dev.septgigs.neonarena.prime.PrimeUpdater255Activity
           cd /tmp/rotation
           adb shell getprop ro.build.version.release
+          adb shell wm size 720x1560
+          adb shell wm density 300
+          free -m
+          df -h /tmp
           adb install /tmp/android/7Gigs-PRIME-2.9.41-TEST.apk
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell settings put system accelerometer_rotation 0
@@ -54,12 +58,15 @@ jobs:
           adb shell svc wifi disable
           adb shell svc data disable
           adb logcat -c
+          timeout 180s adb logcat -v brief -s 7Gigs-PRIME AndroidRuntime chromium > direct.txt &
+          logger=$!
+          trap 'kill "$logger" 2>/dev/null || true; tail -n 25 direct.txt; free -m; cat /sys/fs/cgroup/memory.events || true' EXIT
           adb shell am start -W -n "$activity"
-          sleep 12
+          sleep 17
           adb shell pidof "$package"
           adb exec-out screencap -p > portrait.png
           adb shell settings put system user_rotation 1
-          sleep 6
+          sleep 8
           adb shell pidof "$package"
           adb exec-out screencap -p > paysage.png
           python3 - <<'PY'
@@ -97,10 +104,10 @@ jobs:
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          ram-size: 4096M
+          ram-size: 2560M
           heap-size: 512M
           emulator-boot-timeout: 360
-          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -no-window -gpu off -feature -Vulkan -cores 2 -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: timeout 210s bash /tmp/rotation-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
