@@ -30,3 +30,33 @@ jobs:
           node native/nightmare_training_contract.cjs
           CHAOS_GAMES=3000 node native/audit_275_chaos.cjs
           node --test multiplayer/*.test.mjs
+  pwa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tester sur Chromium et WebKit, puis sans serveur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/assets
+          gh release download prime-v2.5.4 --pattern '7Gigs-PRIME-2.5.4.apk' --dir /tmp/assets
+          if test -f native/prime_v2941_runtime.html; then
+            python3 native/build_ota_content.py --source native/prime_v2941_runtime.html --version 2.9.41 --version-code 29041 --out /tmp/assets
+          else
+            cp updates/latest.json /tmp/assets
+            gh release download prime-content-v2.9.40 --pattern 'prime-content-v2.9.40.zip' --dir /tmp/assets
+          fi
+          python3 ios/prepare_web.py --apk /tmp/assets/*.apk --published /tmp/assets/*.zip --manifest /tmp/assets/latest.json --out /tmp/web
+          python3 ios/prepare_pwa.py /tmp/web
+          node --check /tmp/web/sw.js
+          node --check /tmp/web/pwa.js
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+          node ios/pwa_smoke.cjs /tmp/web
