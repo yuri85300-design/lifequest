@@ -1,10 +1,16 @@
-name: PRIME 2.9.41 · essai indépendant du même APK sous Android 16
+name: PRIME 2.9.41 · essai indépendant du même APK sous Android 15 ou 16
 on:
   push:
     branches: ['qa/prime-2941']
     paths: ['.github/workflows/prime2941-android16.yml']
   workflow_dispatch:
     inputs:
+      api_level:
+        description: Android 15 (35) ou Android 16 (36)
+        required: true
+        type: choice
+        options: ['35', '36']
+        default: '36'
       source_run:
         description: Exécution de prime2941-qa ayant construit le paquet TEST
         required: true
@@ -40,6 +46,7 @@ jobs:
           package=dev.septgigs.neonarena.prime2941test
           activity=$package/dev.septgigs.neonarena.prime.PrimeUpdater255Activity
           cd /tmp/rotation
+          adb shell getprop ro.build.version.release
           adb install /tmp/android/7Gigs-PRIME-2.9.41-TEST.apk
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell settings put system accelerometer_rotation 0
@@ -77,6 +84,7 @@ jobs:
             sleep 2
           done
           cat controle.txt
+          grep -q PRIME_2941_UI_PASS controle.txt
           grep -q PRIME_2941_HD_PASS controle.txt
           grep -q OFFLINE_FR_QA_PASS:150/150: controle.txt
           adb shell pidof "$package"
@@ -84,19 +92,19 @@ jobs:
       - name: Démarrage hors ligne, rotation et reprise après arrêt
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: ${{ inputs.api_level || '35' }}
           target: google_apis
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          ram-size: 3072M
+          ram-size: 4096M
           heap-size: 512M
           emulator-boot-timeout: 360
           emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -no-metrics
-          script: bash /tmp/rotation-test.sh
+          script: timeout 210s bash /tmp/rotation-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rotation-android-16
+          name: rotation-android-api-${{ inputs.api_level || '35' }}
           path: /tmp/rotation
           if-no-files-found: warn
